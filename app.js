@@ -518,7 +518,8 @@ function pedagogicGridPage(mode){
  const subjectId=Number(val('pedGridSubject')||0);
  const cls=db.classes.find(c=>Number(c.id)===classId);
  const mappings=liveClassSubjects.filter(a=>Number(a.classe_id)===classId&&Number(a.annee_scolaire_id)===yearId&&a.actif!==false);
- const subjects=liveSubjects.filter(m=>mappings.some(a=>Number(a.matiere_id)===Number(m.id)));
+ // Si aucune matière n'est affectée à cette classe, proposer les matières de l'établissement pour débloquer la saisie.
+ const subjects=mappings.length?liveSubjects.filter(m=>mappings.some(a=>Number(a.matiere_id)===Number(m.id))):liveSubjects;
  const roster=db.students.filter(st=>classId&&Number(st.classId)===classId).sort((a,b)=>String(a.name).localeCompare(String(b.name),'fr'));
  const selectedStudent=roster.find(st=>Number(st.id)===studentId);
  const selectedSubject=subjects.find(m=>Number(m.id)===subjectId);
@@ -584,7 +585,8 @@ function gradesPage(){
  const yearOptions=`<option value="">Choisir une année scolaire</option>`+liveYears.map(y=>`<option value="${y.id}" ${yearId===Number(y.id)?'selected':''}>${esc(y.libelle)}</option>`).join('');
  const students=db.students.filter(s=>yearId&&classId&&Number(s.classId)===classId).sort((a,b)=>String(a.name).localeCompare(String(b.name),'fr'));
  const studentOptions=students.map(s=>`<option value="${s.id}" ${studentId===Number(s.id)?'selected':''}>${esc(s.name)}${s.matricule?' — '+esc(s.matricule):''}</option>`).join('');
- const mappings=classId&&yearId?liveClassSubjects.filter(a=>Number(a.classe_id)===classId&&Number(a.annee_scolaire_id)===yearId&&a.actif!==false).map(a=>({mapping:a,subject:liveSubjects.find(m=>Number(m.id)===Number(a.matiere_id))})).filter(x=>x.subject).sort((a,b)=>String(a.subject.nom).localeCompare(String(b.subject.nom),'fr')):[];
+ let mappings=classId&&yearId?liveClassSubjects.filter(a=>Number(a.classe_id)===classId&&Number(a.annee_scolaire_id)===yearId&&a.actif!==false).map(a=>({mapping:a,subject:liveSubjects.find(m=>Number(m.id)===Number(a.matiere_id))})).filter(x=>x.subject).sort((a,b)=>String(a.subject.nom).localeCompare(String(b.subject.nom),'fr')):[];
+ if(classId&&yearId&&!mappings.length)mappings=liveSubjects.map(subject=>({mapping:{coefficient:subject.coefficient||1},subject})).sort((a,b)=>String(a.subject.nom).localeCompare(String(b.subject.nom),'fr'));
  const types=[{key:'Moyenne d’interrogation',short:'Moy. Int'},{key:'Premier devoir',short:'Dev1'},{key:'Deuxième devoir',short:'Dev2'}];
  const selected=students.find(s=>Number(s.id)===studentId);
  const rows=selected?mappings.map(({mapping,subject},i)=>{
@@ -663,7 +665,7 @@ async function saveClassAverageSheet(){
 
 function openSubjectForm(){document.getElementById('modalTitle').textContent='Ajouter une matière';document.getElementById('modalBody').innerHTML=`<div class="form-grid"><label>Code<input id="subjectCode" required></label><label>Nom<input id="subjectName" required></label><label>Coefficient<input id="subjectCoeff" type="number" min="0.01" step="0.01" value="1"></label><label class="full">Description<input id="subjectDescription"></label></div><button class="btn primary" onclick="saveSubject()">Enregistrer</button>`;document.getElementById('modal').classList.remove('hidden');}
 async function saveSubject(){const code=val('subjectCode').trim(),nom=val('subjectName').trim(),coefficient=Number(val('subjectCoeff'));if(!code||!nom||!Number.isFinite(coefficient)||coefficient<=0)return alert('Code, matière et coefficient positif obligatoires.');const {data:dup,error:checkError}=await supabaseClient.from('matieres').select('id').eq('etablissement_id',activeSiteId).ilike('code',code).limit(1);if(checkError){notifyError('Vérification matière',checkError);return;}if(dup?.length)return alert('Ce code matière existe déjà dans cet établissement.');const {error}=await supabaseClient.from('matieres').insert({etablissement_id:activeSiteId,code,nom,coefficient,description:val('subjectDescription')||null});if(error){notifyError('Création matière',error);return;}closeModal();await loadLiveData();showPage('ped-assign-subjects');}
-function gradeSubjectOptions(classId,selectedId){return liveClassSubjects.filter(x=>Number(x.classe_id)===Number(classId)).map(x=>{const m=liveSubjects.find(s=>Number(s.id)===Number(x.matiere_id));return m?`<option value="${m.id}" ${Number(selectedId)===Number(m.id)?'selected':''}>${esc(m.nom)} · coeff. ${esc(x.coefficient)}</option>`:''}).join('');}
+function gradeSubjectOptions(classId,selectedId){const assigned=liveClassSubjects.filter(x=>Number(x.classe_id)===Number(classId)&&x.actif!==false);const list=assigned.length?assigned.map(x=>({subject:liveSubjects.find(s=>Number(s.id)===Number(x.matiere_id)),coefficient:x.coefficient})):liveSubjects.map(subject=>({subject,coefficient:subject.coefficient||1}));return list.map(x=>x.subject?`<option value="${x.subject.id}" ${Number(selectedId)===Number(x.subject.id)?'selected':''}>${esc(x.subject.nom)} · coeff. ${esc(x.coefficient)}</option>`:'').join('');}
 function refreshGradeSubjects(selectedId){const student=db.students.find(s=>Number(s.id)===Number(val('gradeStudent'))),sel=document.getElementById('gradeSubject');if(sel)sel.innerHTML=gradeSubjectOptions(student?.classId,selectedId)||'<option value="">Aucune matière affectée à cette classe</option>';}
 function openGradeForm(){showPage('grades');}
 async function saveBulkGrades(){return saveClassAverageSheet();}

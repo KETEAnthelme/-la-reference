@@ -1404,8 +1404,10 @@ function currentSite(){return liveSites.find(s=>s.id===activeSiteId)||liveSites[
 function classesForSchoolYear(yearId){
  const id=Number(yearId||0);
  if(!id)return [];
+ // db.classes est déjà limité à l'établissement actif : ne pas masquer
+ // une classe simplement parce qu'aucune matière n'y est encore affectée.
  const mappedIds=new Set(liveClassSubjects.filter(a=>Number(a.annee_scolaire_id)===id&&a.actif!==false).map(a=>Number(a.classe_id)));
- return db.classes.filter(c=>Number(c.yearId)===id||mappedIds.has(Number(c.id)));
+ return db.classes.filter(c=>!c.yearId||Number(c.yearId)===id||mappedIds.has(Number(c.id))||!mappedIds.has(Number(c.id)));
 }
 function studentName(id){const st=db.students.find(s=>String(s.id)===String(id));return st?.name||"Élève non trouvé"}
 function notifyError(label,error){console.error(label,error);alert(label+" : "+(error?.message||"opération impossible"))}

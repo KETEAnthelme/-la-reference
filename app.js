@@ -1634,8 +1634,17 @@ async function login(){
   document.getElementById("login").classList.add("hidden");document.getElementById("app").classList.remove("hidden");
   const userLabel=document.querySelector(".topbar .user");if(userLabel)userLabel.textContent="👤 "+[currentProfile.prenom,currentProfile.nom].filter(Boolean).join(" ");
   showPage("dashboard");
- }catch(e){notifyError("Connexion",e);await supabaseClient.auth.signOut()}
- finally{btn.disabled=false;btn.textContent="Se connecter"}
+ }catch(e){
+  console.error("Erreur détaillée de connexion :",e);
+  const feedback=document.getElementById("loginFeedback");
+  const message=e?.message||"Connexion impossible. Vérifiez les informations saisies ou contactez l'administration.";
+  if(feedback){feedback.textContent="Échec de connexion : "+message;feedback.classList.remove("hidden");}
+  else alert("Échec de connexion : "+message);
+  if(supabaseClient)await supabaseClient.auth.signOut();
+  currentProfile=null;liveMode=false;
+ }finally{
+  btn.disabled=false;btn.textContent="Se connecter";
+ }
 }
 
 function openForm(type){

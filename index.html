@@ -106,7 +106,13 @@
 <div id="modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><h3 id="modalTitle"></h3><button onclick="closeModal()">×</button></div><div id="modalBody"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js"></script>
+<script>
+window.addEventListener("error",function(e){
+ const f=document.getElementById("loginFeedback");
+ if(f && e && e.message){f.textContent="Erreur de chargement JavaScript : "+e.message+(e.lineno?" (ligne "+e.lineno+")":"");f.classList.remove("hidden");}
+});
+</script>
+<script src="app.js?v=20261218-loginfix2" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier app.js est introuvable ou bloqué par le navigateur. Vérifiez la connexion Internet puis actualisez.';f.classList.remove('hidden')}"></script>
 <script src="support-fees.js"></script>
 </body>
 </html>

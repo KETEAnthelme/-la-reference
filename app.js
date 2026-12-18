@@ -407,7 +407,7 @@ async function printClassBulletins(){
     if(avg!==null){weighted+=avg*co;coeffTotal+=co;}
     const appreciation=avg===null?'—':avg>=16?'TRÈS BIEN':avg>=14?'BIEN':avg>=12?'ASSEZ BIEN':avg>=10?'PASSABLE':'INSUFFISANT';
     qrSubjects.push({nom:name,moyenne_interrogation:interrogation??null,devoir1:d1??null,devoir2:d2??null,moyenne:avg===null?null:Number(avg.toFixed(2)),coefficient:co,moyenne_coefficiente:avg===null?null:Number((avg*co).toFixed(2)),appreciation});
-    const subjectRank=matterId?subjectRanks.get(`${Number(st.id)}:${Number(matterId)}`):null; return `<tr><td>${esc(name)}</td><td>${interrogation??'—'}</td><td>${d1??'—'}</td><td>${d2??'—'}</td><td>${avg===null?'—':avg.toFixed(2)}</td><td>${co}</td><td>${avg===null?'—':(avg*co).toFixed(2)}</td><td>${subjectRank?subjectRank+'e':'—'}</td><td>${appreciation}</td></tr>`;
+    return `<tr><td>${esc(name)}</td><td>${interrogation??'—'}</td><td>${d1??'—'}</td><td>${d2??'—'}</td><td>${avg===null?'—':avg.toFixed(2)}</td><td>${co}</td><td>${avg===null?'—':(avg*co).toFixed(2)}</td><td>—</td><td>${appreciation}</td></tr>`;
    }).join('');
    const avg=coeffTotal?weighted/coeffTotal:null;
    const termAvgs=['1er trimestre','2e trimestre','3e trimestre'].map(p=>studentPeriodAverage(st.id,p,yearId));

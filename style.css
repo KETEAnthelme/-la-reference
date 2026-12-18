@@ -99,3 +99,5 @@
 @keyframes threeCReveal{0%,4%{opacity:0;transform:translateY(18px)}10%,27%{opacity:1;transform:translateY(0)}33%,100%{opacity:0;transform:translateY(-16px)}}
 @media(max-width:700px){.accueil-hero{height:auto;min-height:calc(100vh - 205px);max-height:none}.three-cs{margin-top:20px;padding:12px}.three-cs-words{min-height:42px}}
 @media(prefers-reduced-motion:reduce){.three-cs-words span{animation:none;opacity:1;transform:none}.three-cs-words span:not(:first-child){display:none}}
+
+.login-feedback{display:block;margin:12px 0 0;padding:10px 12px;border:1px solid #d97706;border-radius:8px;background:#fff7ed;color:#9a3412;font-size:14px;line-height:1.45;text-align:left;overflow-wrap:anywhere}.login-feedback.hidden{display:none}

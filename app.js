@@ -447,7 +447,8 @@ async function printClassBulletins(){
    if(issued.error||!issued.data?.verification_url)throw new Error(issued.error?.message||issued.data?.error||'Impossible de générer le QR code du bulletin de '+item.st.name);
    item.verificationUrl=issued.data.verification_url;
   }
-  const pages=prepared.map(({st,rows,avg,termAvgs,annual,verificationUrl,scientific,literary})=>{\n   const itemScientific=scientific||{points:0,coef:0,mean:null},itemLiterary=literary||{points:0,coef:0,mean:null};
+  const pages=prepared.map(({st,rows,avg,termAvgs,annual,verificationUrl,scientific,literary})=>{
+   const itemScientific=scientific||{points:0,coef:0,mean:null},itemLiterary=literary||{points:0,coef:0,mean:null};
    const rank=avg===null?'—':(prepared.filter(x=>x.avg!==null&&x.avg>avg).length+1)+'e';
    const annualRank=annual===null?'—':(prepared.filter(x=>x.annual!==null&&x.annual>annual).length+1)+'e';
    const decision=avg===null?'':avg>=16?'Félicitation':avg>=14?'Encouragement':avg>=12?'Tableau d’honneur':avg>=10?'':'Avertissement';

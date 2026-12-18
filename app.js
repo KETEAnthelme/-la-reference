@@ -416,6 +416,14 @@ async function printClassBulletins(){
   });
   const subjectRanks=new Map();
   for(const subject of liveSubjects){const scores=prepared.map(item=>({studentId:Number(item.st.id),avg:item.qrSubjects.find(x=>x.nom===subject.nom)?.moyenne??null})).filter(x=>x.avg!==null).sort((a,b)=>b.avg-a.avg);scores.forEach((x,i)=>subjectRanks.set(`${x.studentId}:${subject.id}`,i+1));}
+  // Les rangs sont calculés après la préparation des moyennes de tous les élèves.
+  // On reconstruit ensuite les lignes du bulletin pour éviter toute référence prématurée.
+  for(const item of prepared){
+   item.rows=item.qrSubjects.map(x=>{
+    const subject=liveSubjects.find(m=>m.nom===x.nom),subjectRank=subject?subjectRanks.get(`${Number(item.st.id)}:${Number(subject.id)}`):null;
+    return `<tr><td>${esc(x.nom)}</td><td>${x.moyenne_interrogation??'—'}</td><td>${x.devoir1??'—'}</td><td>${x.devoir2??'—'}</td><td>${x.moyenne===null?'—':Number(x.moyenne).toFixed(2)}</td><td>${x.coefficient}</td><td>${x.moyenne_coefficiente===null?'—':Number(x.moyenne_coefficiente).toFixed(2)}</td><td>${subjectRank?subjectRank+'e':'—'}</td><td>${esc(x.appreciation)}</td></tr>`;
+   }).join('');
+  }
   const classAvgs=prepared.filter(x=>x.avg!==null).map(x=>x.avg),annualAvgs=prepared.filter(x=>x.annual!==null).map(x=>x.annual);
   const fmt=v=>v===null||v===undefined?'—':Number(v).toFixed(2);
   // Émettre un jeton neuf par bulletin : toute réimpression révoque automatiquement l'ancien.

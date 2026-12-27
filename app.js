@@ -1442,7 +1442,8 @@ async function previewEducMasterImport(){
     for(let r=2;r<data.length;r++){const line=data[r],mat=emMat(line[0]),nom=String(line[1]??"").trim(),prenoms=String(line[2]??"").trim();if(!mat&&!nom)continue;const st=findStudent(mat,nom,prenoms);if(st&&mat&&!emMat(st.educmasterId))updates.push({id:st.id,mat,nom,prenoms});for(let c=3;c<head.length;c++){const subject=emFindSubject(head[c]||head[c-1]),kind=emNorm(subhead[c]||""),type=(/perfectionnement/.test(kind)?"Perfectionnement":"Note obtenue")+" — "+sn,note=emNumber(line[c]);if(note!==null)rows.push({matricule:mat,student:st,matter:subject,type,note,period,level,sheet:sn,row:r+1,col:c,nom,prenoms});}}
    }
   }
-  emTemplateRows=rows;\n  const valid=rows.filter(x=>x.student&&x.matter&&x.note>=0&&x.note<=20),missingStudents=rows.filter(x=>!x.student).length,missingSubjects=rows.filter(x=>!x.matter).length,invalid=rows.filter(x=>x.note<0||x.note>20).length;
+  emTemplateRows=rows;
+  const valid=rows.filter(x=>x.student&&x.matter&&x.note>=0&&x.note<=20),missingStudents=rows.filter(x=>!x.student).length,missingSubjects=rows.filter(x=>!x.matter).length,invalid=rows.filter(x=>x.note<0||x.note>20).length;
   const ids=[...new Set(valid.map(x=>x.student.id))],mids=[...new Set(valid.map(x=>x.matter.id))];let existing=[];
   if(ids.length&&mids.length){const q=await supabaseClient.from("notes").select("eleve_id,matiere_id,type_evaluation,periode").eq("etablissement_id",activeSiteId).eq("periode",period).eq("annee_scolaire_id",selectedSchoolYearId?Number(selectedSchoolYearId):null).in("eleve_id",ids).in("matiere_id",mids);if(q.error)throw q.error;existing=q.data||[];}
   const keys=new Set(existing.map(x=>[x.eleve_id,x.matiere_id,emNorm(x.type_evaluation),x.periode].join("|"))),seen=new Set();

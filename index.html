@@ -130,12 +130,17 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
+window.__lrBootError=null;
 window.addEventListener("error",function(e){
+ if(e&&e.message)window.__lrBootError={message:e.message,file:e.filename||"",line:e.lineno||0,column:e.colno||0};
  const f=document.getElementById("loginFeedback");
- if(f && e && e.message){f.textContent="Erreur de chargement JavaScript : "+e.message+(e.lineno?" (ligne "+e.lineno+")":"");f.classList.remove("hidden");}
+ if(f && e && e.message){f.textContent="Erreur JavaScript : "+e.message+(e.filename?" — "+e.filename.split("/").pop():"")+(e.lineno?" (ligne "+e.lineno+")":"");f.classList.remove("hidden");}
+});
+window.addEventListener("unhandledrejection",function(e){
+ const reason=e&&e.reason;window.__lrBootError={message:reason&&reason.message?reason.message:String(reason),file:"promesse",line:0,column:0};
 });
 </script>
-<script defer src="app.js?v=20261227-startup-recovery-fix3" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier principal est chargé mais le module de connexion est indisponible. Contactez le support avec une capture de cet écran.';f.classList.remove('hidden')} }},0)"></script>
+<script defer src="app.js?v=20261227-boot-diagnostic-fix4" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){const e=window.__lrBootError;f.textContent=e?'Erreur de démarrage : '+e.message+(e.file?' — '+e.file.split('/').pop():'')+(e.line?' (ligne '+e.line+')':''):'Le module principal ne s’est pas initialisé. Vérifiez le chargement du fichier app.js.';f.classList.remove('hidden')} }},0)"></script>
 <script defer src="support-fees.js"></script>
 <script>
 (function(){

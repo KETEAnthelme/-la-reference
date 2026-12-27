@@ -17,12 +17,12 @@ function printSupportFeesClass(){var cls=document.getElementById("supportClassFi
 function exportSupportFees(){var rows=supportFiltered().map(function(x,i){return [i+1,x.matricule||"",[x.nom,x.prenoms].filter(Boolean).join(" "),x.classe||"",x.numero_tranche,x.montant_du,x.montant_paye,x.reste_a_payer]}),csv="\\uFEFF"+[["N°","Matricule","Élève","Classe","Tranche","Dû FCFA","Payé FCFA","Reste FCFA"]].concat(rows).map(function(r){return r.map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'}).join(";")}).join("\\r\\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="LA_REFERENCE_impayes_photocopies_support.csv";a.click();URL.revokeObjectURL(a.href)}
 // Les autorisations support-fees sont déjà définies dans app.js; ne pas remplacer la fonction globale.
 function initializeSupportModule(){
- if(typeof pages==="undefined"||typeof showPage!=="function"){
+ if(!window.pages||typeof showPage!=="function"){
   if(document.readyState!=="complete")window.addEventListener("load",initializeSupportModule,{once:true});
   else console.error("Module photocopies non initialisé : app.js indisponible.");
   return;
  }
- pages["support-fees"]=supportPage;
+ window.pages["support-fees"]=supportPage;
  var oldShow=showPage;showPage=function(p){oldShow(p);if(p==="support-fees"){document.getElementById("pageTitle").textContent="Photocopies/support — impayés par classe";loadSupportFees()}};
  window.openSupportPayment=openSupportPayment;window.submitSupportPayment=submitSupportPayment;window.refreshSupportFees=refreshSupportFees;window.refreshSupportFeesView=refreshSupportFeesView;window.printSupportFeesClass=printSupportFeesClass;window.exportSupportFees=exportSupportFees;
 }

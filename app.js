@@ -1485,23 +1485,55 @@ async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelec
 async function exportEducMasterTemplate(){
  if(!emTemplateWorkbook||!emTemplateMeta)return alert("Chargez d’abord le modèle officiel EducMaster.");
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");
- if(emTemplateMatricules.length&&!confirm("Attribuer "+emTemplateMatricules.length+" numéro(s) EducMaster aux élèves reconnus, puis remplir le modèle avec les notes de LA RÉFÉRENCE ?"))return;
- for(const x of emTemplateMatricules){const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId);if(error){notifyError("Attribution du numéro EducMaster",error);return;}const st=db.students.find(y=>String(y.id)===String(x.id));if(st)st.educmasterId=x.mat;}
+ if(!emSelectedSheets.length)return alert("Cochez au moins une matière à exporter.");
+ // Les numéros ne sont enregistrés qu'après identification unique et au moment de l'export validé.
+ if(emTemplateMatricules.length&&!confirm("Attribuer automatiquement "+emTemplateMatricules.length+" numéro(s) EducMaster aux élèves identifiés sans ambiguïté, puis exporter uniquement les notes déjà saisies ?"))return;
+ for(const x of emTemplateMatricules){
+  const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId);
+  if(error){notifyError("Attribution du numéro EducMaster",error);return;}
+  const st=db.students.find(y=>String(y.id)===String(x.id));if(st)st.educmasterId=x.mat;
+ }
  const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId;
- const find=(studentId,subjectId,type)=>db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type));
- let filled=0,empty=0;
+ // Ne conserver que les feuilles correspondant aux matières cochées.
+ const keep=new Set(emSelectedSheets);
+ wb.SheetNames=wb.SheetNames.filter(name=>keep.has(name));
+ for(const name of Object.keys(wb.Sheets))if(!keep.has(name))delete wb.Sheets[name];
+ let filled=0,skippedStudents=0,skippedNotes=0;
+ const put=(ws,r,c,v)=>{if(c>=0&&c!==undefined)ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};};
+ const putNote=(ws,r,c,raw)=>{
+  if(c<0||c===undefined)return false;
+  const cell=XLSX.utils.encode_cell({r,c});
+  if(raw===undefined||raw===null||raw===""){delete ws[cell];skippedNotes++;return false;}
+  const value=Number(raw);
+  if(!Number.isFinite(value)){delete ws[cell];skippedNotes++;return false;}
+  ws[cell]={t:"n",v:value};filled++;return true;
+ };
  for(const x of emTemplateRows){
-  if(!emSelectedSheets.includes(x.sheet))continue;
-  const ws=wb.Sheets[x.sheet];if(!ws)continue;const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
-  const put=(r,c,v)=>{if(c>=0&&c!==undefined){ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};}};
-  put(x.row,0,st.educmasterId||x.matricule||"");put(x.row,1,st.lastName||st.name||"");put(x.row,2,st.firstName||"");
-  const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:col})]={t:"n",v:Number(note)};filled++;}else empty++;};
-  if(x.level==="college"){putNote(x.cols.inter,"inter");putNote(x.cols.d1,"d1");putNote(x.cols.d2,"d2");}
-  else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
+  if(!keep.has(x.sheet))continue;
+  const ws=wb.Sheets[x.sheet];if(!ws)continue;
+  const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
+  let hasAtLeastOneNote=false;
+  if(x.level==="college"){
+   hasAtLeastOneNote=putNote(ws,x.row,x.cols.inter,emFindGradeNote(st.id,x.subjectId,period,year,"inter"))||hasAtLeastOneNote;
+   hasAtLeastOneNote=putNote(ws,x.row,x.cols.d1,emFindGradeNote(st.id,x.subjectId,period,year,"d1"))||hasAtLeastOneNote;
+   hasAtLeastOneNote=putNote(ws,x.row,x.cols.d2,emFindGradeNote(st.id,x.subjectId,period,year,"d2"))||hasAtLeastOneNote;
+  }else{
+   const g=db.grades.find(g=>String(g.studentId)===String(st.id)&&String(g.matterId)===String(x.subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(x.type));
+   hasAtLeastOneNote=putNote(ws,x.row,x.col,g?.note);
+  }
+  // Sans aucune note saisie pour cette matière/période/année, aucune ligne élève n'est exportée.
+  if(hasAtLeastOneNote){
+   put(ws,x.row,0,st.educmasterId||x.matricule||"");
+   put(ws,x.row,1,st.lastName||st.name||"");
+   put(ws,x.row,2,st.firstName||"");
+  }else{
+   [0,1,2].forEach(col=>{if(col>=0){const cell=XLSX.utils.encode_cell({r:x.row,c:col});delete ws[cell];}});
+   skippedStudents++;
+  }
  }
  const safe=emTemplateFileName.replace(/\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");
  XLSX.writeFile(wb,safe+"_REMPLI_AVEC_LA_REFERENCE.xlsx");
- alert("Modèle EducMaster téléchargé : "+filled+" notes renseignées, "+empty+" cases sans note trouvée pour la période et l’année choisies.");
+ alert("Fichier EducMaster téléchargé : "+filled+" note(s) réellement saisie(s) exportée(s), "+skippedStudents+" ligne(s) élève sans aucune note exclue, "+skippedNotes+" note(s) absente(s) laissée(s) vide(s). Seules les matières cochées sont conservées.");
 }
 function exportEducMasterWorkbook(){
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");const level=val("emLevel"),classId=Number(val("emClass")),period=val("emPeriod"),cls=db.classes.find(c=>Number(c.id)===classId);if(!cls)return alert("Choisissez une classe.");

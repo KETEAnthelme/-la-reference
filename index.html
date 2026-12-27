@@ -18,8 +18,8 @@
     <div class="brand-mark">LR</div>
     <h1>LA RÉFÉRENCE</h1>
     <p>Plateforme de gestion scolaire</p>
-    <button id="installAppBtn" type="button" class="install-app-btn hidden">Installer l’application</button>
-    <p id="installAppHint" class="install-app-hint hidden"></p>
+    <button id="installAppBtn" type="button" class="install-app-btn">Installer l’application</button>
+    <p id="installAppHint" class="install-app-hint"></p>
     <label class="login-role-label" for="loginRole">Choisissez votre fonction</label>
     <select id="loginRole" class="login-role" aria-label="Choisir votre espace de connexion" onchange="toggleLoginFields()">
       <option value="administrateur_general">Administrateur général</option>
@@ -139,12 +139,26 @@ window.addEventListener("error",function(e){
 <script src="support-fees.js"></script>
 <script>
 (function(){
- let installPrompt=null;const btn=document.getElementById("installAppBtn"),hint=document.getElementById("installAppHint");
- window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();installPrompt=e;btn.classList.remove("hidden");});
- btn.addEventListener("click",async function(){if(!installPrompt){hint.textContent="Sur iPhone/iPad : ouvrez Partager puis choisissez « Sur l’écran d’accueil ». Sur ordinateur, utilisez l’icône Installer dans la barre d’adresse du navigateur.";hint.classList.remove("hidden");return;}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;btn.classList.add("hidden");});
- window.addEventListener("appinstalled",function(){btn.classList.add("hidden");hint.textContent="Application installée avec succès.";hint.classList.remove("hidden");});
+ let installPrompt=null;
+ const btn=document.getElementById("installAppBtn"),hint=document.getElementById("installAppHint");
+ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ const isAndroid=/android/i.test(navigator.userAgent);
+ function showHelp(message){hint.textContent=message;hint.classList.remove("hidden");}
+ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();installPrompt=e;btn.textContent="Installer l’application";});
+ btn.addEventListener("click",async function(){
+  if(installPrompt){
+   installPrompt.prompt();
+   const choice=await installPrompt.userChoice;
+   if(choice&&choice.outcome==="accepted")showHelp("Installation lancée. L’icône LA RÉFÉRENCE apparaîtra sur votre appareil.");
+   installPrompt=null;return;
+  }
+  if(isIOS){showHelp("Pour installer : appuyez sur Partager dans Safari, puis sur « Sur l’écran d’accueil » et confirmez avec Ajouter.");return;}
+  if(isAndroid){showHelp("Pour installer : ouvrez le menu ⋮ de Chrome, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil », puis confirmez.");return;}
+  showHelp("Pour installer sur ordinateur : utilisez l’icône Installer dans la barre d’adresse de Chrome ou Edge, puis confirmez.");
+ });
+ window.addEventListener("appinstalled",function(){showHelp("LA RÉFÉRENCE est installée. Vous pouvez l’ouvrir depuis son icône.");});
  if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(err){console.warn("Service worker non enregistré",err);});});}
-})();
+})();;
 </script>
 
 <script>

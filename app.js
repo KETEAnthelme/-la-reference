@@ -1,25 +1,7 @@
-// Registre global disponible immédiatement pour les modules complémentaires chargés ensuite.
-window.pages=window.pages||{};
-let xlsxLoadPromise=null;
-function ensureXlsx(){
- if(window.XLSX)return Promise.resolve(window.XLSX);
- if(!xlsxLoadPromise){
-  xlsxLoadPromise=new Promise((resolve,reject)=>{
-   const script=document.createElement("script");
-   script.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
-   script.onload=()=>window.XLSX?resolve(window.XLSX):reject(new Error("Module Excel indisponible"));
-   script.onerror=()=>{xlsxLoadPromise=null;reject(new Error("Impossible de charger le module Excel. Vérifiez Internet."));};
-   document.head.appendChild(script);
-  });
- }
- return xlsxLoadPromise;
-}
 const KEY="lr_school_v1";
 const SUPABASE_URL="https://bsmrwupcbhwoquwjdtvi.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_ipZHSXMiaI3KGr--HWVpew_b3PpP57H";
 const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-// Exposer immédiatement la connexion : une erreur ultérieure dans un module secondaire ne doit pas masquer le formulaire.
-window.login=login;
 let currentProfile=null;
 let pedagogySelectedClassId=0;
 let pedagogySelectedSubjectId=0;
@@ -27,9 +9,7 @@ let gradeEntryState={classId:0,yearId:0,period:'1er trimestre',studentId:0};
 let liveMode=false;
 let liveEducmasterCatalog=[];
 let liveParentPortal=null;
-let storedDb=null;
-try{storedDb=JSON.parse(localStorage.getItem(KEY)||"null");}catch(storageError){console.warn("Anciennes données locales illisibles; les données officielles restent dans Supabase.",storageError);}
-let db=storedDb||{
+let db=JSON.parse(localStorage.getItem(KEY)||"null")||{
  students:[],
  establishments:[
   {id:"SITE-001",name:"GROUPE SCOLAIRE LA RÉFÉRENCE — SIÈGE",city:"Cotonou, Gbèdjromèdjé"},
@@ -124,7 +104,7 @@ function showPage(p){
  document.getElementById("pageTitle").textContent=titles[p]||p;
  const accessNav=document.querySelector('button[data-page="access"]');if(accessNav)accessNav.style.display=currentProfile?.role==="administrateur_general"?"block":"none";
  applyRoleNavigation();
- document.getElementById("content").innerHTML=(p==="groups"?groupsPage():(p==="hr"?hrPage():(window.pages[p]||window.pages.dashboard)()));
+ document.getElementById("content").innerHTML=(p==="groups"?groupsPage():(p==="hr"?hrPage():(pages[p]||pages.dashboard)()));
  if(["groups","grades","schedule","attendance","students","teachers","classes","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual"].includes(p)) addPagePrintExport(p);
  if(p==="recycle-bin")refreshRecycleBin();if(p==="edition-list")refreshEditionView();if(p==="edition-grades")refreshEditionGradeSheet();if(p==="edition-debtors")refreshEditionDebtors();if(p==="edition-em-list")refreshEmList();if(p==="edition-em-notes")refreshEmNotes();
  if(currentProfile?.role==="parent"){
@@ -191,8 +171,6 @@ const pages={
  educmaster:()=>educMasterPage(),
  settings:()=>{const s=currentSite()||{};return pageShell("Paramètres","Informations de l'établissement sélectionné","Enregistrer","saveSettings",`<div class="card"><div class="form-grid"><label>Nom de l'établissement<input id="setSchool" value="${esc(s.nom||db.settings.school)}"></label><label>Directeur<input id="setDirector" value="${esc(s.directeur||db.settings.director)}"></label><label>Téléphone<input id="setPhone" value="${esc(s.telephone||db.settings.phone)}"></label><label>Adresse<input id="setAddress" value="${esc(s.adresse||db.settings.address)}"></label></div></div>`) }
 };
-// Référence publique pour les modules complémentaires chargés après le module principal.
-window.pages=pages;
 function recycleBinPage(){return pageShell("Corbeille générale","Restauration des notes et présences archivées — accès administrateur général","Actualiser","refreshRecycleBin()",'<div id="recycleBinContent" class="notice">Chargement de la corbeille…</div>');}
 async function refreshRecycleBin(){
  if(currentProfile?.role!=="administrateur_general")return;
@@ -317,8 +295,8 @@ function exportEmList(){editionCsv('LA_REFERENCE_LISTE_EDUCMASTER.csv',['N°','M
 function editionEducMasterNotesPage(){return pageShell('Remplir le modèle Excel EDUCMASTER','Importez le modèle officiel demandé par EducMaster. LA RÉFÉRENCE le remplit avec les notes déjà enregistrées dans votre gestion scolaire.','','',`
  <div class="card"><h3>1. Charger le modèle Excel officiel EducMaster</h3><div class="form-grid">
  <label>Niveau<select id="emLevel" onchange="educMasterLevelChanged()"><option value="college">Secondaire (collège / lycée)</option><option value="primaire">Primaire</option></select></label>
- <label>Classe<select id="emClass" onchange="resetEducMasterPreview()">${classSelectOptions()}</select></label>
- <label>Période<select id="emPeriod" onchange="resetEducMasterPreview()"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label>
+ <label>Classe<select id="emClass">${classSelectOptions()}</select></label>
+ <label>Période<select id="emPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label>
  <label>Modèle Excel demandé par EducMaster<input id="emFile" type="file" accept=".xlsx,.xls" onchange="previewEducMasterImport()"></label></div>
  <div class="notice" id="emFormatHint">Le fichier importé sert uniquement de modèle. Les notes proviennent de LA RÉFÉRENCE ; aucune note du fichier modèle ne sera importée dans la gestion.</div>
  <div id="emPreview" style="margin-top:12px"></div><div class="toolbar"><button class="btn primary" id="emExportTemplateBtn" disabled onclick="exportEducMasterTemplate()">Remplir et télécharger le modèle EducMaster</button></div></div>
@@ -327,7 +305,7 @@ function editionEducMasterNotesPage(){return pageShell('Remplir le modèle Excel
 function emNotesData(){const classId=val('emNotesClass'),period=val('emNotesPeriod'),mid=val('emNotesSubject'),students=editionActiveStudents(classId);const rows=students.map(st=>{const find=t=>db.grades.find(g=>Number(g.studentId)===Number(st.id)&&Number(g.matterId)===Number(mid)&&g.period===period&&String(g.yearId||"")===String(selectedSchoolYearId||"")&&emNorm(g.type)===emNorm(t))?.note;const i=find('Moyenne d’interrogation'),d1=find('Premier devoir'),d2=find('Deuxième devoir'),avg=[i,d1,d2].every(x=>x!==undefined&&x!==null&&x!=='')?(Number(i)+Number(d1)+Number(d2))/3:null;const n=liveSubjects.find(m=>String(m.id)===String(mid));return {st,i,d1,d2,avg,coef:n?.coefficient||1};}).sort((a,b)=>(b.avg??-1)-(a.avg??-1));return rows.map((x,i)=>({...x,rank:x.avg===null?'—':i+1,app:x.avg===null?'':x.avg>=16?'Très bien':x.avg>=14?'Bien':x.avg>=12?'Assez bien':x.avg>=10?'Passable':'Insuffisant'}));}
 function refreshEmNotes(){const b=document.getElementById('emNotesRows');if(!b)return;const mid=val('emNotesSubject');if(!mid){b.innerHTML='<tr><td colspan="10">Choisissez une matière.</td></tr>';return;}b.innerHTML=emNotesData().map(x=>`<tr><td>${esc(x.st.educmasterId||x.st.matricule||'')}</td><td>${esc(x.st.lastName||x.st.name)}</td><td>${esc(x.st.firstName||'')}</td><td>${x.i??'—'}</td><td>${x.d1??'—'}</td><td>${x.d2??'—'}</td><td>${x.avg===null?'—':x.avg.toFixed(2)}</td><td>${x.coef}</td><td>${esc(x.app)}</td><td>${x.rank}</td></tr>`).join('')||'<tr><td colspan="10">Aucun élève dans cette classe.</td></tr>';}
 function printEmNotes(){if(!val('emNotesSubject'))return alert('Choisissez une matière.');const rows=emNotesData().map(x=>[x.st.educmasterId||x.st.matricule||'',x.st.lastName||x.st.name,x.st.firstName||'',x.i??'',x.d1??'',x.d2??'',x.avg===null?'':x.avg.toFixed(2),x.coef,x.app,x.rank]);editionPrint('NOTES POUR EDUCMASTER',['Matricule','Nom','Prénoms','Moy. interro','Devoir 1','Devoir 2','Moyenne','Coef','Appréciation','Rang'],rows,true);}
-async function exportEmNotesWorkbook(){await ensureXlsx();if(!val('emNotesSubject'))return alert('Choisissez une matière.');if(!window.XLSX)return alert('Le module Excel n’est pas chargé.');const subject=liveSubjects.find(m=>String(m.id)===String(val('emNotesSubject'))),rows=emNotesData();const data=[['Matricule','Nom','Prénoms','Moy. interro','Devoir 1','Devoir 2','Moyenne','Coef','Appréciation','Rang'],...rows.map(x=>[x.st.educmasterId||x.st.matricule||'',x.st.lastName||x.st.name,x.st.firstName||'',x.i??'',x.d1??'',x.d2??'',x.avg===null?'':Number(x.avg.toFixed(2)),x.coef,x.app,x.rank])];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),String(subject.nom).slice(0,31));XLSX.writeFile(wb,`LA_REFERENCE_CONTROLE_NOTES_AVANT_EDUCMASTER_${String(subject.nom).replace(/[^a-z0-9]/gi,'_')}.xlsx`);}
+function exportEmNotesWorkbook(){if(!val('emNotesSubject'))return alert('Choisissez une matière.');if(!window.XLSX)return alert('Le module Excel n’est pas chargé.');const subject=liveSubjects.find(m=>String(m.id)===String(val('emNotesSubject'))),rows=emNotesData();const data=[['Matricule','Nom','Prénoms','Moy. interro','Devoir 1','Devoir 2','Moyenne','Coef','Appréciation','Rang'],...rows.map(x=>[x.st.educmasterId||x.st.matricule||'',x.st.lastName||x.st.name,x.st.firstName||'',x.i??'',x.d1??'',x.d2??'',x.avg===null?'':Number(x.avg.toFixed(2)),x.coef,x.app,x.rank])];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),String(subject.nom).slice(0,31));XLSX.writeFile(wb,`LA_REFERENCE_CONTROLE_NOTES_AVANT_EDUCMASTER_${String(subject.nom).replace(/[^a-z0-9]/gi,'_')}.xlsx`);}
 function classEditionPage(){
  const opts=classSelectOptions();
  return pageShell('Édition par classe','Préparer et imprimer les documents scolaires d’une classe sur papier A4','Imprimer les documents sélectionnés','printClassEdition()',`<div class="card"><div class="form-grid"><label>Classe à éditer<select id="editionClass">${opts}</select></label><label>Période des notes et bulletins<select id="editionPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label></div><h3 style="margin-top:18px">Documents à imprimer</h3><div class="form-grid"><label><input type="checkbox" class="edition-doc" value="roster" checked> Liste nominative de la classe</label><label><input type="checkbox" class="edition-doc" value="grades" checked> Fiches de notes par élève</label><label><input type="checkbox" class="edition-doc" value="bulletins" checked> Bulletins scolaires</label><label><input type="checkbox" class="edition-doc" value="cards" checked> Cartes scolaires</label><label><input type="checkbox" class="edition-doc" value="timetable" checked> Emploi du temps de la classe</label><label><input type="checkbox" class="edition-doc" value="debts" checked> Grille de scolarité et liste des impayés</label></div><p class="muted" style="margin-top:12px">Les documents sont préparés à partir des données réellement enregistrées. Les notes, photos ou horaires absents ne seront pas inventés. Chaque document commence sur une nouvelle page A4 lorsque nécessaire.</p><button class="btn primary" onclick="printClassEdition()">Imprimer les documents sélectionnés</button></div>`);
@@ -1424,40 +1402,30 @@ function exportData(){const blob=new Blob([JSON.stringify(db,null,2)],{type:"app
 
 function educMasterPage(){
  const cls=db.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
- return pageShell("Notes pour EDUCMASTER","Préparer un fichier à partir du modèle Excel officiel, en utilisant uniquement les notes déjà saisies dans LA RÉFÉRENCE.","Enregistrer les paramètres","saveEducMaster",`
+ return pageShell("Synchronisation ÉDUCMASTER","Importer et exporter les notes du primaire et du collège à partir des modèles Excel reçus","Enregistrer les paramètres","saveEducMaster",`
  <div class="card"><div class="form-grid"><label>Adresse EducMaster primaire<input id="emPrimary" value="${esc(currentSite()?.educmaster_primaire_url||db.educmaster.primaryUrl)}" placeholder="Adresse officielle, facultatif"></label><label>Adresse EducMaster secondaire<input id="emSecondary" value="${esc(currentSite()?.educmaster_secondaire_url||db.educmaster.secondaryUrl)}" placeholder="Adresse officielle, facultatif"></label></div><button class="btn light" onclick="saveEducMaster()">Enregistrer les paramètres</button></div>
- <div class="card" style="margin-top:14px"><h3>1. Charger le modèle Excel EducMaster</h3><p class="muted">Télécharge d'abord le modèle vierge depuis EducMaster. Charge-le ici : LA RÉFÉRENCE conservera sa structure et ne remplira que les notes disponibles.</p>
- <div class="form-grid"><label>Niveau<select id="emLevel" onchange="educMasterLevelChanged()"><option value="primaire">Primaire</option><option value="college">Collège</option></select></label><label>Classe concernée<select id="emClass" onchange="resetEducMasterPreview()">${cls}</select></label><label>Période<select id="emPeriod" onchange="resetEducMasterPreview()"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label><label>Modèle Excel officiel (.xlsx)<input id="emFile" type="file" accept=".xlsx,.xls" onchange="previewEducMasterImport()"></label></div>
- <div class="notice" id="emFormatHint">Primaire : feuilles d'évaluation avec colonnes Note obtenue et Note perfectionnement. Collège : une feuille par matière avec Moy. interro, Devoir 1 et Devoir 2.</div><div id="emPreview" style="margin-top:12px"></div><div class="button-row" style="margin-top:12px"><button class="btn primary" id="emExportTemplateBtn" disabled onclick="exportEducMasterTemplate()">Remplir et télécharger le fichier EducMaster</button></div>
- </div><div class="card" style="margin-top:14px"><h3>Règles appliquées à l'export</h3><ul><li>Le numéro EducMaster est attribué automatiquement à la fiche de l'élève après identification unique et sûre.</li><li>Seules les matières cochées sont conservées.</li><li>Seules les notes réellement saisies pour la classe, la période et l'année choisies sont exportées.</li><li>Une note absente reste vide ; aucune note zéro ou valeur inventée n'est ajoutée.</li><li>Un élève sans aucune note dans les matières sélectionnées n'est pas ajouté au fichier final.</li><li>Le modèle officiel, ses en-têtes et ses feuilles sélectionnées sont conservés.</li></ul><div class="notice">Le fichier final doit être contrôlé dans EducMaster avec son aperçu avant tout enregistrement définitif.</div></div>`);
+ <div class="card" style="margin-top:14px"><h3>Importer un fichier de notes Excel</h3><p class="muted">Choisissez le niveau, la classe, la période et le fichier exporté depuis EducMaster. Le fichier est analysé avant tout enregistrement.</p>
+ <div class="form-grid"><label>Niveau<select id="emLevel" onchange="educMasterLevelChanged()"><option value="primaire">Primaire</option><option value="college">Collège</option></select></label><label>Classe concernée<select id="emClass">${cls}</select></label><label>Période<select id="emPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label><label>Fichier Excel (.xlsx)<input id="emFile" type="file" accept=".xlsx,.xls" onchange="previewEducMasterImport()"></label></div>
+ <div class="notice" id="emFormatHint">Primaire : feuilles Évaluation formative 1 et Évaluation sommative 1 à 3, avec Note obtenue et Note perfectionnement. Collège : une feuille par matière avec Moy. interro, Devoir 1 et Devoir 2.</div><div id="emPreview" style="margin-top:12px"></div><div class="button-row" style="margin-top:12px"><button class="btn primary" id="emApplyBtn" disabled onclick="applyEducMasterImport()">Valider l’importation</button><button class="btn light" onclick="exportEducMasterWorkbook()">Exporter les notes de la classe (.xlsx)</button></div>
+ </div><div class="card" style="margin-top:14px"><h3>Règles de sécurité</h3><ul><li>Correspondance des élèves par numéro ÉducMaster uniquement.</li><li>Les matières non reconnues et les élèves absents de la classe sont signalés.</li><li>Les notes déjà présentes ne sont pas écrasées : elles sont ignorées et signalées.</li><li>Aucune donnée n’est enregistrée avant la validation de l’aperçu.</li></ul><div class="notice">L’export produit un classeur structuré selon les modèles reçus. La compatibilité finale doit être testée dans EducMaster avant un usage généralisé ; aucune API directe n’est présumée.</div></div>`);
 }
 let emPendingImport=[];
 let emImportStats=null;
-let emSheetMappings={};
+let emSheetSubjectMap={};
 function emNorm(v){return String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");}
 function emIdentity(v){return String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
 function emMat(v){return String(v??"").replace(/^'+/,"").replace(/\s/g,"").trim();}
 function emNumber(v){if(v===null||v===undefined||v==="")return null;const n=Number(String(v).replace(",",".").trim());return Number.isFinite(n)?n:null;}
-function resetEducMasterPreview(){
- emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];emSelectedSheets=[];emTemplateMeta=null;emSheetMappings={};
- const p=document.getElementById("emPreview");if(p)p.innerHTML="";
- const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=true;
-}
-function educMasterLevelChanged(){
- const h=document.getElementById("emFormatHint");
- if(h)h.textContent=val("emLevel")==="primaire"?"Primaire : feuilles d’évaluation avec Note obtenue et Note perfectionnement.":"Collège : une feuille par matière avec Moy. interro, Devoir 1 et Devoir 2.";
- resetEducMasterPreview();
-}
+function educMasterLevelChanged(){const h=document.getElementById("emFormatHint");if(h)h.textContent=val("emLevel")==="primaire"?"Primaire : 4 feuilles d’évaluation, avec Note obtenue et Note perfectionnement.":"Secondaire : une feuille par matière avec Matricule, Nom, Prénoms, Moy. interro, Devoir 1 et Devoir 2.";emPendingImport=[];const p=document.getElementById("emPreview");if(p)p.innerHTML="";const b=document.getElementById("emApplyBtn");if(b)b.disabled=true;}
 function emFindStudent(matricule){const key=emMat(matricule);return db.students.find(s=>emMat(s.educmasterId)===key&&Number(s.classId)===Number(val("emClass")));}
 function emFindSubject(name){const aliases={math:"mathematiques",mathgene:"mathematiques",mathsgene:"mathematiques",mathematique:"mathematiques",pct:"physiquechimietechnologie",physiquechimie:"physiquechimietechnologie",histgeo:"histoiregeographie",historiogeographie:"histoiregeographie",francaiscomecrite:"francaiscommunicationecrite",francaiscommunicationecrite:"francaiscommunicationecrite",francaislecture:"francaislecture",francaiscomprehensionecrite:"francaislecture",allemand:"allemand",anglais:"anglais",espagnol:"espagnol",eps:"educationphysiqueetsportive",conduite:"conduite",svt:"svt",est:"est"};const n=emNorm(name);const target=aliases[n]||n;const exact=liveSubjects.find(s=>emNorm(s.nom)===target||emNorm(s.code||"")===target);if(exact)return exact;const candidates=liveSubjects.filter(s=>{const sn=emNorm(s.nom),sc=emNorm(s.code||"");return sn===n||sc===n||sn===target||sc===target;});return candidates.length===1?candidates[0]:null;}
 function emFindGradeNote(studentId,subjectId,period,yearId,kind){
- const aliases={inter:["Moyenne d’interrogation","Moyenne interrogation","Moy. interro","Interrogation"],d1:["Premier devoir","Devoir 1","1er devoir"],d2:["Deuxième devoir","Deuxieme devoir","Devoir 2","2e devoir"]};
+ const aliases={inter:["Moyenne d’interrogation","Moyenne interrogation","Moy. interro","Interrogation"],d1:["Premier devoir","Devoir 1","1er devoir"],d2:["Deuxième devoir","Deuxieme devoir","Devoir 2","2e devoir","Troisième devoir","Troisieme devoir","Devoir 3","3e devoir"]};
  const names=aliases[kind]||[kind];const found=db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&g.period===period&&String(g.yearId||"")===String(yearId||"")&&names.some(n=>emNorm(g.type)===emNorm(n)));
  return found?.note;
 }
-async function previewEducMasterImport(){await ensureXlsx();
+async function previewEducMasterImport(){
  const file=document.getElementById("emFile")?.files?.[0];if(!file)return;
- const exportBtn=document.getElementById("emExportTemplateBtn");if(exportBtn)exportBtn.disabled=true;
  if(!window.XLSX)return alert("Le lecteur Excel n’est pas chargé.");
  if(!liveMode||!activeSiteId)return alert("Connectez-vous à l’établissement.");
  const classId=val("emClass"),period=val("emPeriod"),level=val("emLevel");if(!classId)return alert("Choisissez une classe.");
@@ -1470,64 +1438,39 @@ async function previewEducMasterImport(){await ensureXlsx();
    const k=key(st.lastName,st.firstName);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);
    const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}
   }
-  const unmatched=[],mapped=new Set(),sheets=[],updates=new Map(),learnerRows=[];
+  const unmatched=[],conflicts=[],mapped=new Set(),sheets=[],updates=new Map(),learnerRows=[];
   const match=(mat,n,p)=>{
    const k=key(n,p),names=byName.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];
-   if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st}:{student:null,reason:"Matricule associé à un autre nom"};}
+   if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st,ok:true}: {student:null,reason:"Matricule associé à un autre nom"};}
    if(ids.length>1)return {student:null,reason:"Matricule présent plusieurs fois"};
-   if(names.length===1){const st=names[0];return {student:st,matchBy:"identite"};}
+   if(names.length===1){const st=names[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {student:null,reason:"Numéro EducMaster différent de celui du modèle"};return {student:st,ok:true};}
    if(names.length>1)return {student:null,reason:"Plusieurs élèves ont la même identité"};
    return {student:null,reason:"Élève non retrouvé dans cette classe"};
   };
   for(const sn of wb.SheetNames){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length)continue;
-   const h=(data[0]||[]).map(emNorm),ix={mat:h.indexOf("matricule"),nom:h.indexOf("nom"),pre:h.indexOf("prenoms")};
+   if(level!=="college")continue;
+   const h=(data[0]||[]).map(emNorm),ix={mat:h.indexOf("matricule"),nom:h.indexOf("nom"),pre:h.indexOf("prenoms"),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x.includes("devoir1")),d2:h.findIndex(x=>x.includes("devoir2"))};
    if(ix.mat<0||ix.nom<0||ix.pre<0)continue;
-   if(level==="college"){
-    const cols={inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x.includes("devoir1")),d2:h.findIndex(x=>x.includes("devoir2"))};
-    const subject=emFindSubject(sn);if(cols.inter<0||cols.d1<0||cols.d2<0)continue;sheets.push({name:sn,subject:subject?.nom||"Matière à vérifier",subjectId:subject?.id||""});emSheetMappings[sn]=subject?.id?String(subject.id):"";
-    for(let r=1;r<data.length;r++){
-     const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;
-     const result=match(mat,nom,pre),st=result.student;
-     learnerRows.push({sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""});
-     if(!st){unmatched.push({sheet:sn,mat,nom,pre,reason:result.reason});continue;}
-     mapped.add(String(st.id));if(mat&&emMat(st.educmasterId)!==mat)updates.set(String(st.id),{id:st.id,mat});
-     emTemplateRows.push({level,sheet:sn,row:r,studentId:st.id,subjectId:subject?.id||null,cols,identityCols:ix,matricule:mat,identityConfirmed:true});
-    }
-   }else{
-    const second=(data[1]||[]).map(emNorm),groups=[];
-    for(let col=3;col<(data[0]||[]).length;col++){
-     const label=String(data[0][col]??"").trim();if(!label)continue;
-     const subject=emFindSubject(label);
-     if(subject)groups.push({subjectId:subject.id,subject:subject.nom,obtained:col,perfectionnement:col+1});
-     while(col+1<(data[0]||[]).length&&!String(data[0][col+1]??"").trim())col++;
-    }
-    const evalNames=["Évaluation formative 1","Évaluation sommative 1","Évaluation sommative 2","Évaluation sommative 3"];
-    if(!evalNames.some(n=>emNorm(n)===emNorm(sn)))continue;
-    sheets.push({name:sn,subject:groups.length?groups.map(g=>g.subject).join(", "):"Aucune matière reconnue"});
-    if(!groups.length||!second.some(x=>x==="noteobtenue")||!second.some(x=>x==="noteperfectionnement"))continue;
-    for(let r=2;r<data.length;r++){
-     const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;
-     const result=match(mat,nom,pre),st=result.student;
-     if(!learnerRows.some(z=>z.sheet===sn&&z.row===r))learnerRows.push({sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""});
-     if(!st){unmatched.push({sheet:sn,mat,nom,pre,reason:result.reason});continue;}
-     mapped.add(String(st.id));if(mat&&emMat(st.educmasterId)!==mat)updates.set(String(st.id),{id:st.id,mat});
-     for(const g of groups)emTemplateRows.push({level,sheet:sn,row:r,studentId:st.id,subjectId:g.subjectId,cols:{obtained:g.obtained,perfectionnement:g.perfectionnement},identityCols:ix,matricule:mat,identityConfirmed:true});
-    }
+   const subject=emFindSubject(sn);sheets.push({name:sn,subject:subject?.nom||"Matière non reconnue"});
+   for(let r=1;r<data.length;r++){
+    const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();
+    if(!mat&&!nom&&!pre)continue;
+    const result=match(mat,nom,pre),st=result.student;
+    if(!learnerRows.some(z=>z.sheet===sn&&z.row===r))learnerRows.push({sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""});
+    if(!st){unmatched.push({sheet:sn,mat,nom,pre,reason:result.reason});continue;}
+    if(ix.inter<0||ix.d1<0||ix.d2<0){unmatched.push({sheet:sn,mat,nom,pre,reason:"Colonnes des trois évaluations introuvables"});continue;}
+    mapped.add(String(st.id));
+    if(mat&&!emMat(st.educmasterId))updates.set(String(st.id),{id:st.id,mat});
+    emTemplateRows.push({level,sheet:sn,row:r,studentId:st.id,subjectId:subject?.id||null,cols:ix,matricule:mat,identityConfirmed:true});
    }
   }
-  emTemplateMatricules=[...updates.values()];emTemplateLearners=learnerRows;
-  emSelectedSheets=sheets.map(x=>x.name);
+  emTemplateMatricules=[...updates.values()];emTemplateLearners=learnerRows;emSheetSubjectMap={};sheets.forEach(x=>{const found=emFindSubject(x.name);emSheetSubjectMap[x.name]=found?String(found.id):"";});emSelectedSheets=sheets.map(x=>x.name);
   emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
   const noteCount=db.grades.filter(g=>String(g.yearId||"")===String(selectedSchoolYearId||"")&&g.period===period&&students.some(st=>String(st.id)===String(g.studentId))).length;
-  const preview=document.getElementById("emPreview");
-  if(preview)preview.innerHTML=`<div class="cards">${stat("Élèves identifiés",mapped.size)}${stat("Numéros à attribuer",emTemplateMatricules.length)}${stat("Lignes non identifiées",unmatched.length)}${stat("Notes enregistrées",noteCount)}</div><h4>2. Choisir les feuilles à exporter</h4><div class="form-grid">${sheets.map(x=>`<div class="em-sheet-map"><label><input type="checkbox" class="emSheetChoice" value="${esc(x.name)}" ${emSelectedSheets.includes(x.name)?"checked":""} onchange="updateEmSelectedSheets()"> <b>${esc(x.name)}</b></label>${level==="college"?`<label>Matière correspondante<select class="emSheetMapping" data-sheet="${esc(x.name)}" onchange="updateEmSelectedSheets()"><option value="">— Choisir la matière —</option>${liveSubjects.map(m=>`<option value="${m.id}" ${String(emSheetMappings[x.name]||"")===String(m.id)?"selected":""}>${esc(m.nom)}</option>`).join("")}</select></label>`:`<span>${esc(x.subject)}</span>`}</div>`).join("")}</div><h4>3. Vérifier les élèves</h4><div class="table-wrap"><table class="table"><thead><tr><th>Numéro EducMaster</th><th>Nom</th><th>Prénoms</th><th>Élève LA RÉFÉRENCE</th><th>État</th></tr></thead><tbody>${learnerRows.map(x=>{const st=db.students.find(z=>String(z.id)===String(x.studentId));return `<tr><td>${esc(x.mat||"")}</td><td>${esc(x.nom)}</td><td>${esc(x.pre)}</td><td>${esc(st?st.name:"—")}</td><td>${st?"Identifié":"Non identifié — exclu de l'export"}</td></tr>`;}).join("")}</tbody></table></div><p class="muted">${emTemplateRows.length} association(s) élève/matière trouvée(s). Les correspondances ambiguës sont exclues. Les notes seront recherchées dans l'année scolaire et la période sélectionnées.</p>`;
-  if(exportBtn)exportBtn.disabled=!emTemplateRows.length||!emSelectedSheets.length;
- }catch(e){
-  emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];
-  const preview=document.getElementById("emPreview");if(preview)preview.innerHTML=`<div class="notice">Lecture impossible : ${esc(e.message||e)}</div>`;
-  if(exportBtn)exportBtn.disabled=true;
- }
+  document.getElementById("emPreview").innerHTML=`<div class="cards">${stat("Élèves identifiés",mapped.size)}${stat("Numéros à attribuer",emTemplateMatricules.length)}${stat("Lignes non identifiées",unmatched.length)}${stat("Notes disponibles",noteCount)}</div><h4>1. Choisir les matières à remplir</h4><div class="form-grid">${sheets.map(x=>`<div class="form-grid" style="align-items:end"><label><input type="checkbox" class="emSheetChoice" value="${esc(x.name)}" checked onchange="updateEmSelectedSheets()"> Utiliser la feuille « ${esc(x.name)} »</label><label>Matière correspondante dans LA RÉFÉRENCE<select class="emSubjectChoice" data-sheet="${esc(x.name)}" onchange="updateEmSelectedSheets()"><option value="">— Choisir une matière —</option>${liveSubjects.map(s=>`<option value="${esc(s.id)}" ${String(s.id)===String(emSheetSubjectMap[x.name])?"selected":""}>${esc(s.nom)}</option>`).join("")}</select></label></div>`).join("")}</div><p class="muted" id="emSubjectMapHint">Vérifiez la matière associée à chaque feuille avant de télécharger.</p><h4>2. Liste des élèves du fichier</h4><div class="table-wrap"><table class="table"><thead><tr><th>Matricule EducMaster</th><th>Nom</th><th>Prénoms</th><th>Correspondance LA RÉFÉRENCE</th><th>État</th></tr></thead><tbody>${learnerRows.map(x=>{const st=db.students.find(z=>String(z.id)===String(x.studentId));return `<tr><td>${esc(x.mat||"")}</td><td>${esc(x.nom)}</td><td>${esc(x.pre)}</td><td>${esc(st?st.name:"—")}</td><td>${st?"Identifié":"Non identifié — notes laissées vides"}</td></tr>`}).join("")}</tbody></table></div><p class="muted">${emTemplateRows.length} lignes identifiées dans ${sheets.length} feuilles. Les élèves non identifiés ou ambigus ne recevront ni numéro ni note. Les numéros absents peuvent être attribués après confirmation.</p>`;
+  document.getElementById("emExportTemplateBtn").disabled=!emTemplateRows.length||emSelectedSheets.some(name=>!emSheetSubjectMap[name]);
+ }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];document.getElementById("emPreview").innerHTML=`<div class="notice">Lecture impossible : ${esc(e.message||e)}</div>`;}
 }
 async function applyEducMasterImport(){
  if(!emPendingImport.length&&!emStudentUpdates.length)return alert("Aucune donnée prête à importer.");
@@ -1538,79 +1481,30 @@ async function applyEducMasterImport(){
  for(let i=0;i<payload.length;i+=100){const {error}=await supabaseClient.from("notes").insert(payload.slice(i,i+100));if(error){notifyError("Import EducMaster interrompu après "+i+" notes",error);return;}}
  emPendingImport=[];emStudentUpdates=[];await loadLiveData();showPage("edition-em-notes");alert(updates.length+" numéro(s) attribué(s) et "+count+" note(s) importée(s). Le classeur EducMaster d’origine reste disponible pour l’export.");
 }
-async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelectorAll(".emSheetChoice:checked")].map(x=>x.value);document.querySelectorAll(".emSheetMapping").forEach(el=>{emSheetMappings[el.dataset.sheet]=el.value;});if(emTemplateMeta?.level==="college"){emTemplateRows.forEach(x=>{x.subjectId=emSheetMappings[x.sheet]?Number(emSheetMappings[x.sheet]):null;});}const missing=emTemplateMeta?.level==="college"&&emSelectedSheets.some(name=>!emSheetMappings[name]);const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emSelectedSheets.length||!emTemplateRows.length||!!missing;}
-async function exportEducMasterTemplate(){await ensureXlsx();
+async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelectorAll(".emSheetChoice:checked")].map(x=>x.value);document.querySelectorAll(".emSubjectChoice").forEach(x=>{emSheetSubjectMap[x.dataset.sheet]=x.value;});for(const row of emTemplateRows){row.subjectId=emSheetSubjectMap[row.sheet]||null;}const invalid=emSelectedSheets.filter(name=>!emSheetSubjectMap[name]);const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emSelectedSheets.length||invalid.length>0;const hint=document.getElementById("emSubjectMapHint");if(hint)hint.textContent=invalid.length?"Choisissez une matière pour chaque feuille sélectionnée : "+invalid.join(", "):"Toutes les feuilles sélectionnées sont associées à une matière.";}
+async function exportEducMasterTemplate(){
  if(!emTemplateWorkbook||!emTemplateMeta)return alert("Chargez d’abord le modèle officiel EducMaster.");
+ const missing=emSelectedSheets.filter(name=>!emSheetSubjectMap[name]);if(missing.length)return alert("Associez chaque feuille sélectionnée à une matière de LA RÉFÉRENCE : "+missing.join(", "));
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");
- if(!emSelectedSheets.length)return alert("Cochez au moins une feuille à exporter.");
- await updateEmSelectedSheets();
- const level=emTemplateMeta.level;
- if(level==="college"&&emSelectedSheets.some(name=>!emSheetMappings[name]))return alert("Associez chaque feuille sélectionnée à une matière de LA RÉFÉRENCE.");
+ if(emTemplateMatricules.length&&!confirm("Attribuer "+emTemplateMatricules.length+" numéro(s) EducMaster aux élèves reconnus, puis remplir le modèle avec les notes de LA RÉFÉRENCE ?"))return;
+ for(const x of emTemplateMatricules){const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId);if(error){notifyError("Attribution du numéro EducMaster",error);return;}const st=db.students.find(y=>String(y.id)===String(x.id));if(st)st.educmasterId=x.mat;}
  const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId;
- for(const x of emTemplateMatricules){
-  const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId);
-  if(error){notifyError("Attribution du numéro EducMaster",error);return;}
-  const st=db.students.find(y=>String(y.id)===String(x.id));if(st)st.educmasterId=x.mat;
- }
- const keep=new Set(emSelectedSheets);
- wb.SheetNames=wb.SheetNames.filter(name=>keep.has(name));
- for(const name of Object.keys(wb.Sheets))if(!keep.has(name))delete wb.Sheets[name];
- let filled=0,skippedNotes=0,excludedRows=0;
- const rowHasNotes=new Map(),rowIdentity=new Map(),rowRanges=new Map();
- const cellKey=(sheet,row)=>sheet+"|"+row;
- const setNoteCell=(ws,r,c,value)=>{
-  if(c===undefined||c===null||c<0)return false;
-  const addr=XLSX.utils.encode_cell({r,c});
-  if(value===undefined||value===null||value===""){if(ws[addr])ws[addr]={...ws[addr],t:"s",v:""};skippedNotes++;return false;}
-  const n=Number(value);if(!Number.isFinite(n)){if(ws[addr])ws[addr]={...ws[addr],t:"s",v:""};skippedNotes++;return false;}
-  ws[addr]={...(ws[addr]||{}),t:"n",v:n};filled++;return true;
- };
- const setTextCell=(ws,r,c,value)=>{
-  if(c===undefined||c===null||c<0)return;
-  const addr=XLSX.utils.encode_cell({r,c});ws[addr]={...(ws[addr]||{}),t:"s",v:String(value??"")};
- };
- const blankRow=(ws,r)=>{
-  const range=ws["!ref"]?XLSX.utils.decode_range(ws["!ref"]):null;if(!range)return;
-  for(let c=range.s.c;c<=range.e.c;c++){const addr=XLSX.utils.encode_cell({r,c});if(ws[addr])ws[addr]={...ws[addr],t:"s",v:""};}
- };
+ const find=(studentId,subjectId,type)=>db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type));
+ let filled=0,empty=0;
  for(const x of emTemplateRows){
-  if(!keep.has(x.sheet))continue;
-  const ws=wb.Sheets[x.sheet];if(!ws)continue;
-  const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
-  const k=cellKey(x.sheet,x.row),cols=x.identityCols||{mat:0,nom:1,pre:2};
-  if(!rowRanges.has(x.sheet))rowRanges.set(x.sheet,new Set());
-  rowRanges.get(x.sheet).add(x.row);
-  rowIdentity.set(k,{ws,row:x.row,st,matricule:x.matricule,cols});
-  let has=false;
-  if(level==="college"){
-   has=setNoteCell(ws,x.row,x.cols.inter,emFindGradeNote(st.id,x.subjectId,period,year,"inter"))||has;
-   has=setNoteCell(ws,x.row,x.cols.d1,emFindGradeNote(st.id,x.subjectId,period,year,"d1"))||has;
-   has=setNoteCell(ws,x.row,x.cols.d2,emFindGradeNote(st.id,x.subjectId,period,year,"d2"))||has;
-  }else{
-   const findType=type=>db.grades.find(g=>String(g.studentId)===String(st.id)&&String(g.matterId)===String(x.subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type))?.note;
-   has=setNoteCell(ws,x.row,x.cols.obtained,findType("Note obtenue — "+x.sheet))||has;
-   has=setNoteCell(ws,x.row,x.cols.perfectionnement,findType("Perfectionnement — "+x.sheet))||has;
-  }
-  if(has)rowHasNotes.set(k,true);
+  if(!emSelectedSheets.includes(x.sheet))continue;
+  const ws=wb.Sheets[x.sheet];if(!ws)continue;const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
+  const put=(r,c,v)=>{if(c>=0&&c!==undefined){ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};}};
+  put(x.row,0,st.educmasterId||x.matricule||"");put(x.row,1,st.lastName||st.name||"");put(x.row,2,st.firstName||"");
+  const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:col})]={t:"n",v:Number(note)};filled++;}else empty++;};
+  if(x.level==="college"){putNote(x.cols.inter,"inter");putNote(x.cols.d1,"d1");putNote(x.cols.d2,"d2");}
+  else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
  }
- for(const name of wb.SheetNames){
-  const ws=wb.Sheets[name],range=ws["!ref"]?XLSX.utils.decode_range(ws["!ref"]):null;if(!range)continue;
-  const start=level==="primaire"?2:1,known=rowRanges.get(name)||new Set();
-  for(let r=start;r<=range.e.r;r++){
-   const k=cellKey(name,r),identity=rowIdentity.get(k);
-   if(!known.has(r)||!rowHasNotes.get(k)){blankRow(ws,r);if(known.has(r))excludedRows++;continue;}
-   if(identity){
-    setTextCell(ws,r,identity.cols.mat,identity.st.educmasterId||identity.matricule||"");
-    setTextCell(ws,r,identity.cols.nom,identity.st.lastName||identity.st.name||"");
-    setTextCell(ws,r,identity.cols.pre,identity.st.firstName||"");
-   }
-  }
- }
- const safe=(emTemplateFileName||"modele_educmaster").replace(/\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");
+ const safe=emTemplateFileName.replace(/\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");
  XLSX.writeFile(wb,safe+"_REMPLI_AVEC_LA_REFERENCE.xlsx");
- alert("Fichier EducMaster téléchargé : "+filled+" note(s) saisie(s) exportée(s), "+excludedRows+" ligne(s) sans note ou sans correspondance exclue(s), "+skippedNotes+" note(s) absente(s) laissée(s) vide(s).");
+ alert("Modèle EducMaster téléchargé : "+filled+" notes renseignées, "+empty+" cases sans note trouvée pour la période et l’année choisies.");
 }
-async function exportEducMasterWorkbook(){await ensureXlsx();
+function exportEducMasterWorkbook(){
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");const level=val("emLevel"),classId=Number(val("emClass")),period=val("emPeriod"),cls=db.classes.find(c=>Number(c.id)===classId);if(!cls)return alert("Choisissez une classe.");
  const students=db.students.filter(s=>Number(s.classId)===classId).sort((a,b)=>a.name.localeCompare(b.name,"fr"));if(!students.length)return alert("Aucun élève dans cette classe.");const wb=XLSX.utils.book_new();
  if(level==="college"){
@@ -1709,7 +1603,7 @@ async function loadLiveData(){
   supabaseClient.from("candidatures_personnel").select("id,nom,prenoms,telephone,email,poste_souhaite,statut,experience,created_at").eq("etablissement_id",site).order("created_at",{ascending:false}),
   supabaseClient.from("documents_administratifs").select("id,type_document,personnel_id,objet,date_document,numero_document").eq("etablissement_id",site).order("date_document",{ascending:false}),
   supabaseClient.from("emplois_temps").select("id,classe_id,jour,heure_debut,heure_fin,matiere_id,enseignant_id,salle").eq("etablissement_id",site).order("jour").order("heure_debut"),
-  supabaseClient.from("eleves_parents").select("eleve_id,parent_id,lien").eq("etablissement_id",site)
+  supabaseClient.from("eleves_parents").select("eleve_id,parent_id,lien,parents(id,nom,prenoms,telephone,email)").eq("etablissement_id",site)
  ]);
  const [classSubjectsRes,yearsRes,teacherAssignmentsRes]=await Promise.all([
   supabaseClient.from("classes_matieres").select("id,classe_id,matiere_id,annee_scolaire_id,coefficient,actif,etablissement_id").eq("etablissement_id",site).eq("actif",true),
@@ -1721,12 +1615,13 @@ async function loadLiveData(){
  const labels=["Élèves","Classes","Enseignants","Paiements","Notes","Présences","Parents","Matières","Groupes pédagogiques","Grilles tarifaires","Échéanciers élèves","Encaissements","Dérogations de paiement","Personnel","Contrats","Vacations","Paies","Avances et prêts","Absences du personnel","Candidatures","Documents administratifs","Emplois du temps","Liens parents-élèves"];
  const critical=[0,1];
  const failed=queries.map((r,i)=>r.error?{i,label:labels[i],message:r.error.message}:null).filter(Boolean);
- // Les modules secondaires (finances, RH, pédagogie avancée, reçus groupés)
- // ne doivent jamais empêcher l'ouverture de session.
- const blocking=failed.filter(x=>critical.includes(x.i));
- failed.filter(x=>!blocking.some(b=>b.i===x.i)).forEach(x=>console.warn("Module temporairement indisponible — "+x.label+": "+x.message));
- if(groupedReceiptsRes.error)console.warn("Historique des reçus groupés temporairement indisponible:",groupedReceiptsRes.error.message);
- if(blocking.length)throw new Error("Chargement des données scolaires essentielles impossible — "+blocking.map(x=>x.label+": "+x.message).join(" | "));
+ const financeRoles=["administrateur_general","administrateur","direction","directeur","secretariat","secretaire","comptable"];
+ const canSeeFinance=financeRoles.includes(currentProfile?.role)||sitesRes.data.some(x=>financeRoles.includes(x.role));
+ const financeCritical=[9,10,11,12];
+ const blocking=failed.filter(x=>critical.includes(x.i)||(canSeeFinance&&financeCritical.includes(x.i)));
+ if(canSeeFinance&&groupedReceiptsRes.error)blocking.push({label:"Historique des reçus groupés",message:groupedReceiptsRes.error.message});
+ failed.filter(x=>!blocking.some(b=>b.i===x.i)).forEach(x=>console.warn("Module non accessible pour ce rôle — "+x.label+": "+x.message));
+ if(blocking.length)throw new Error("Chargement des données indispensables impossible — "+blocking.map(x=>x.label+": "+x.message).join(" | "));
  const valData=i=>queries[i].error?[]:(queries[i].data||[]);
  db.establishments=liveSites;
  liveSubjects=valData(7);
@@ -1795,13 +1690,7 @@ async function login(){
    mustChangePassword=data.must_change_password===true;
    const {error:sessionError}=await supabaseClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(sessionError)throw sessionError;
   }
-  const feedback=document.getElementById("loginFeedback");
-  if(feedback){feedback.textContent="Identifiants acceptés. Chargement de votre espace scolaire…";feedback.classList.remove("hidden");}
-  liveMode=true;
-  await Promise.race([
-   loadLiveData(),
-   new Promise((_,reject)=>setTimeout(()=>reject(new Error("Le serveur met trop de temps à charger les données de votre établissement. Vérifiez votre connexion Internet puis réessayez. L'authentification a été acceptée.")),30000))
-  ]);
+  liveMode=true;await loadLiveData();
   if(!currentProfile?.actif)throw new Error("Ce compte est désactivé. Contactez l'administration.");
   const roleAliases={administrateur_general:["administrateur_general"],direction:["direction","directeur"],censeur:["censeur"],surveillant:["surveillant"],secretariat_caisse:["secretariat","secretaire","comptable","caissier"],parent:["parent"]};
   if(!(roleAliases[selectedRole]||[]).includes(currentProfile.role)){
@@ -1822,8 +1711,7 @@ async function login(){
   const message=e?.message||"Connexion impossible. Vérifiez les informations saisies ou contactez l'administration.";
   if(feedback){feedback.textContent="Échec de connexion : "+message;feedback.classList.remove("hidden");}
   else alert("Échec de connexion : "+message);
-  // Ne pas bloquer l'écran si la déconnexion réseau prend trop de temps.
-  if(supabaseClient)supabaseClient.auth.signOut().catch(err=>console.warn("Déconnexion de sécurité différée :",err));
+  if(supabaseClient)await supabaseClient.auth.signOut();
   currentProfile=null;liveMode=false;
  }finally{
   btn.disabled=false;btn.textContent="Se connecter";

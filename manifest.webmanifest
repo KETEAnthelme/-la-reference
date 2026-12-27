@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "LA RÉFÉRENCE — Gestion scolaire",
+  "short_name": "LA RÉFÉRENCE",
+  "description": "Application de gestion scolaire du Groupe Scolaire LA RÉFÉRENCE",
+  "lang": "fr",
+  "start_url": "/?source=installed-app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#125da8",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

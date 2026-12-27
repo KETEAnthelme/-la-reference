@@ -135,7 +135,7 @@ window.addEventListener("error",function(e){
  if(f && e && e.message){f.textContent="Erreur de chargement JavaScript : "+e.message+(e.lineno?" (ligne "+e.lineno+")":"");f.classList.remove("hidden");}
 });
 </script>
-<script src="app.js?v=20261227-educmaster-fix1" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier principal est chargé mais le module de connexion est indisponible. Contactez le support avec une capture de cet écran.';f.classList.remove('hidden')} }},0)"></script>
+<script src="app.js?v=20261227-install-login-fix2" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier principal est chargé mais le module de connexion est indisponible. Contactez le support avec une capture de cet écran.';f.classList.remove('hidden')} }},0)"></script>
 <script src="support-fees.js"></script>
 <script>
 (function(){

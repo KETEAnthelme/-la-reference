@@ -1,4 +1,4 @@
-const CACHE_NAME="la-reference-shell-v6";
+const CACHE_NAME="la-reference-shell-v7";
 const APP_SHELL=[
   "/",
   "/index.html",
@@ -12,8 +12,10 @@ const APP_SHELL=[
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE_NAME);
-    // Une ressource secondaire indisponible ne doit pas empêcher l'installation PWA.
-    await Promise.allSettled(APP_SHELL.map(url=>cache.add(url)));
+    await Promise.allSettled(APP_SHELL.map(async url=>{
+      const response=await fetch(url,{cache:"reload"});
+      if(response.ok)await cache.put(url,response);
+    }));
     await self.skipWaiting();
   })());
 });
@@ -42,13 +44,17 @@ self.addEventListener("fetch",event=>{
   }
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE_NAME);
-    const cached=await cache.match(req);
+    const cached=await cache.match(req,{ignoreSearch:true});
+    if(cached){
+      event.waitUntil(fetch(req).then(res=>{
+        if(res.ok)return cache.put(url.pathname,res.clone());
+      }).catch(()=>{}));
+      return cached;
+    }
     try{
       const res=await fetch(req);
-      if(res.ok)cache.put(req,res.clone()).catch(()=>{});
-      return cached||res;
-    }catch(_){
-      return cached||Response.error();
-    }
+      if(res.ok)cache.put(url.pathname,res.clone()).catch(()=>{});
+      return res;
+    }catch(_){return Response.error();}
   })());
 });

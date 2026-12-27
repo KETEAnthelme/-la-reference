@@ -140,25 +140,75 @@ window.addEventListener("error",function(e){
 <script>
 (function(){
  let installPrompt=null;
- const btn=document.getElementById("installAppBtn"),hint=document.getElementById("installAppHint");
+ const btn=document.getElementById("installAppBtn");
+ const hint=document.getElementById("installAppHint");
  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
  const isAndroid=/android/i.test(navigator.userAgent);
- function showHelp(message){hint.textContent=message;hint.classList.remove("hidden");}
- window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();installPrompt=e;btn.textContent="Installer l’application";});
- btn.addEventListener("click",async function(){
-  if(installPrompt){
-   installPrompt.prompt();
-   const choice=await installPrompt.userChoice;
-   if(choice&&choice.outcome==="accepted")showHelp("Installation lancée. L’icône LA RÉFÉRENCE apparaîtra sur votre appareil.");
-   installPrompt=null;return;
-  }
-  if(isIOS){showHelp("Pour installer : appuyez sur Partager dans Safari, puis sur « Sur l’écran d’accueil » et confirmez avec Ajouter.");return;}
-  if(isAndroid){showHelp("Pour installer : ouvrez le menu ⋮ de Chrome, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil », puis confirmez.");return;}
-  showHelp("Pour installer sur ordinateur : utilisez l’icône Installer dans la barre d’adresse de Chrome ou Edge, puis confirmez.");
+ const isStandalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+
+ function showHelp(message){
+  if(!hint)return;
+  hint.textContent=message;
+  hint.classList.remove("hidden");
+ }
+ function setInstallReady(){
+  if(btn){btn.disabled=false;btn.textContent="Installer l’application";}
+ }
+ window.addEventListener("beforeinstallprompt",function(event){
+  event.preventDefault();
+  installPrompt=event;
+  setInstallReady();
  });
- window.addEventListener("appinstalled",function(){showHelp("LA RÉFÉRENCE est installée. Vous pouvez l’ouvrir depuis son icône.");});
- if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(err){console.warn("Service worker non enregistré",err);});});}
-})();;
+ window.addEventListener("appinstalled",function(){
+  installPrompt=null;
+  if(btn){btn.textContent="Application installée";btn.disabled=true;}
+  showHelp("LA RÉFÉRENCE est installée. Retrouvez son icône sur votre écran d’accueil.");
+ });
+ if(btn){
+  btn.addEventListener("click",async function(){
+   if(isStandalone){
+    showHelp("LA RÉFÉRENCE est déjà installée sur cet appareil.");
+    return;
+   }
+   if(installPrompt){
+    const promptEvent=installPrompt;
+    installPrompt=null;
+    try{
+     await promptEvent.prompt();
+     const choice=await promptEvent.userChoice;
+     if(choice&&choice.outcome==="accepted"){
+      showHelp("Installation acceptée. L’icône LA RÉFÉRENCE sera ajoutée à votre écran d’accueil.");
+     }else{
+      showHelp("Installation annulée. Vous pouvez réessayer depuis ce bouton.");
+      installPrompt=promptEvent;
+     }
+    }catch(error){
+     showHelp("Chrome n’a pas pu ouvrir la fenêtre d’installation. Utilisez le menu ⋮ de Chrome puis « Installer l’application ».");
+    }
+    return;
+   }
+   if(isAndroid){
+    showHelp("Pour installer : ouvrez le menu ⋮ de Chrome, puis choisissez « Installer l’application ». Si cette option n’apparaît pas, actualisez la page et réessayez après quelques secondes.");
+    return;
+   }
+   if(isIOS){
+    showHelp("Dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil » et confirmez avec Ajouter.");
+    return;
+   }
+   showHelp("Dans Chrome ou Edge, utilisez l’option « Installer LA RÉFÉRENCE » du menu du navigateur.");
+  });
+ }
+ if("serviceWorker" in navigator){
+  window.addEventListener("load",function(){
+   navigator.serviceWorker.register("/sw.js",{scope:"/"}).then(function(registration){
+    registration.update().catch(function(){});
+   }).catch(function(error){
+    console.warn("Service worker non enregistré",error);
+    showHelp("Le service d’installation est en cours de réparation. Actualisez la page dans quelques instants.");
+   });
+  });
+ }
+})();
 </script>
 
 <script>

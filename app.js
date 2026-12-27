@@ -1542,8 +1542,9 @@ async function exportEducMasterTemplate(){await ensureXlsx();
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");
  if(!emSelectedSheets.length)return alert("Cochez au moins une feuille à exporter.");
  await updateEmSelectedSheets();
+ const level=emTemplateMeta.level;
  if(level==="college"&&emSelectedSheets.some(name=>!emSheetMappings[name]))return alert("Associez chaque feuille sélectionnée à une matière de LA RÉFÉRENCE.");
- const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId,level=emTemplateMeta.level;
+ const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId;
  for(const x of emTemplateMatricules){
   const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId);
   if(error){notifyError("Attribution du numéro EducMaster",error);return;}

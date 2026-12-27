@@ -1684,7 +1684,7 @@ async function loadLiveData(){
   supabaseClient.from("candidatures_personnel").select("id,nom,prenoms,telephone,email,poste_souhaite,statut,experience,created_at").eq("etablissement_id",site).order("created_at",{ascending:false}),
   supabaseClient.from("documents_administratifs").select("id,type_document,personnel_id,objet,date_document,numero_document").eq("etablissement_id",site).order("date_document",{ascending:false}),
   supabaseClient.from("emplois_temps").select("id,classe_id,jour,heure_debut,heure_fin,matiere_id,enseignant_id,salle").eq("etablissement_id",site).order("jour").order("heure_debut"),
-  supabaseClient.from("eleves_parents").select("eleve_id,parent_id,lien,parents(id,nom,prenoms,telephone,email)").eq("etablissement_id",site)
+  supabaseClient.from("eleves_parents").select("eleve_id,parent_id,lien").eq("etablissement_id",site)
  ]);
  const [classSubjectsRes,yearsRes,teacherAssignmentsRes]=await Promise.all([
   supabaseClient.from("classes_matieres").select("id,classe_id,matiere_id,annee_scolaire_id,coefficient,actif,etablissement_id").eq("etablissement_id",site).eq("actif",true),

@@ -1928,4 +1928,5 @@ async function removeItem(type,id){
 
 function readStudentPhoto(input){const f=input.files?.[0];if(!f)return;if(!f.type.startsWith("image/")){alert("Choisissez une image.");return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement("canvas"),scale=Math.min(1,600/Math.max(img.width,img.height));c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);window.studentPhotoData=c.toDataURL("image/jpeg",0.72);};img.src=reader.result;};reader.readAsDataURL(f);}
 
+window.login=login;
 document.addEventListener("DOMContentLoaded",toggleLoginFields);

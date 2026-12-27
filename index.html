@@ -130,5 +130,36 @@ window.addEventListener("error",function(e){
  if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(err){console.warn("Service worker non enregistré",err);});});}
 })();
 </script>
+
+<script>
+/* Navigation en accordéon : une seule rubrique principale et une seule sous-rubrique ouvertes. */
+(function(){
+ const nav=document.querySelector(".main-nav");
+ if(!nav)return;
+ nav.addEventListener("toggle",function(e){
+  const item=e.target;
+  if(!(item instanceof HTMLDetailsElement)||!item.open)return;
+  if(item.classList.contains("nav-group")){
+   nav.querySelectorAll(":scope > details.nav-group").forEach(other=>{if(other!==item)other.open=false;});
+   item.querySelectorAll("details.sub-group").forEach(sub=>sub.open=false);
+  }else if(item.classList.contains("sub-group")){
+   const parent=item.parentElement;
+   parent.querySelectorAll(":scope > details.sub-group").forEach(other=>{if(other!==item)other.open=false;});
+  }
+ },true);
+ nav.addEventListener("click",function(e){
+  const button=e.target.closest("button[data-page]");
+  if(!button)return;
+  const group=button.closest("details.nav-group");
+  nav.querySelectorAll(":scope > details.nav-group").forEach(other=>{other.open=!!group&&other===group;});
+  if(group){
+   const sub=button.closest("details.sub-group");
+   group.querySelectorAll("details.sub-group").forEach(other=>{other.open=!!sub&&other===sub;});
+  }
+  if(window.innerWidth<=900)document.querySelector(".sidebar")?.classList.remove("open");
+ });
+})();
+</script>
+
 </body>
 </html>

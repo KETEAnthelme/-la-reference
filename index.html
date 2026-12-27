@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#125da8">
+<meta name="application-name" content="LA RÉFÉRENCE">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
 <title>AG.LA REFERENCE — Gestion scolaire</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,6 +18,8 @@
     <div class="brand-mark">LR</div>
     <h1>LA RÉFÉRENCE</h1>
     <p>Plateforme de gestion scolaire</p>
+    <button id="installAppBtn" type="button" class="install-app-btn hidden">Installer l’application</button>
+    <p id="installAppHint" class="install-app-hint hidden"></p>
     <label class="login-role-label" for="loginRole">Choisissez votre fonction</label>
     <select id="loginRole" class="login-role" aria-label="Choisir votre espace de connexion" onchange="toggleLoginFields()">
       <option value="administrateur_general">Administrateur général</option>
@@ -114,5 +121,14 @@ window.addEventListener("error",function(e){
 </script>
 <script src="app.js?v=20261218-loginfix2" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier app.js est introuvable ou bloqué par le navigateur. Vérifiez la connexion Internet puis actualisez.';f.classList.remove('hidden')}"></script>
 <script src="support-fees.js"></script>
+<script>
+(function(){
+ let installPrompt=null;const btn=document.getElementById("installAppBtn"),hint=document.getElementById("installAppHint");
+ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();installPrompt=e;btn.classList.remove("hidden");});
+ btn.addEventListener("click",async function(){if(!installPrompt){hint.textContent="Sur iPhone/iPad : ouvrez Partager puis choisissez « Sur l’écran d’accueil ». Sur ordinateur, utilisez l’icône Installer dans la barre d’adresse du navigateur.";hint.classList.remove("hidden");return;}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;btn.classList.add("hidden");});
+ window.addEventListener("appinstalled",function(){btn.classList.add("hidden");hint.textContent="Application installée avec succès.";hint.classList.remove("hidden");});
+ if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(err){console.warn("Service worker non enregistré",err);});});}
+})();
+</script>
 </body>
 </html>

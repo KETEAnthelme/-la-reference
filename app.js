@@ -1719,13 +1719,12 @@ async function loadLiveData(){
  const labels=["Élèves","Classes","Enseignants","Paiements","Notes","Présences","Parents","Matières","Groupes pédagogiques","Grilles tarifaires","Échéanciers élèves","Encaissements","Dérogations de paiement","Personnel","Contrats","Vacations","Paies","Avances et prêts","Absences du personnel","Candidatures","Documents administratifs","Emplois du temps","Liens parents-élèves"];
  const critical=[0,1];
  const failed=queries.map((r,i)=>r.error?{i,label:labels[i],message:r.error.message}:null).filter(Boolean);
- const financeRoles=["administrateur_general","administrateur","direction","directeur","secretariat","secretaire","comptable"];
- const canSeeFinance=financeRoles.includes(currentProfile?.role)||sitesRes.data.some(x=>financeRoles.includes(x.role));
- const financeCritical=[9,10,11,12];
- const blocking=failed.filter(x=>critical.includes(x.i)||(canSeeFinance&&financeCritical.includes(x.i)));
- if(canSeeFinance&&groupedReceiptsRes.error)blocking.push({label:"Historique des reçus groupés",message:groupedReceiptsRes.error.message});
- failed.filter(x=>!blocking.some(b=>b.i===x.i)).forEach(x=>console.warn("Module non accessible pour ce rôle — "+x.label+": "+x.message));
- if(blocking.length)throw new Error("Chargement des données indispensables impossible — "+blocking.map(x=>x.label+": "+x.message).join(" | "));
+ // Les modules secondaires (finances, RH, pédagogie avancée, reçus groupés)
+ // ne doivent jamais empêcher l'ouverture de session.
+ const blocking=failed.filter(x=>critical.includes(x.i));
+ failed.filter(x=>!blocking.some(b=>b.i===x.i)).forEach(x=>console.warn("Module temporairement indisponible — "+x.label+": "+x.message));
+ if(groupedReceiptsRes.error)console.warn("Historique des reçus groupés temporairement indisponible:",groupedReceiptsRes.error.message);
+ if(blocking.length)throw new Error("Chargement des données scolaires essentielles impossible — "+blocking.map(x=>x.label+": "+x.message).join(" | "));
  const valData=i=>queries[i].error?[]:(queries[i].data||[]);
  db.establishments=liveSites;
  liveSubjects=valData(7);

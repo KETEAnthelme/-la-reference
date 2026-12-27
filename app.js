@@ -124,7 +124,7 @@ function showPage(p){
  document.getElementById("pageTitle").textContent=titles[p]||p;
  const accessNav=document.querySelector('button[data-page="access"]');if(accessNav)accessNav.style.display=currentProfile?.role==="administrateur_general"?"block":"none";
  applyRoleNavigation();
- document.getElementById("content").innerHTML=(p==="groups"?groupsPage():(p==="hr"?hrPage():(pages[p]||pages.dashboard)()));
+ document.getElementById("content").innerHTML=(p==="groups"?groupsPage():(p==="hr"?hrPage():((window.pages&&window.pages[p])||(window.pages&&window.pages.dashboard)||dashboardPage)()));
  if(["groups","grades","schedule","attendance","students","teachers","classes","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual"].includes(p)) addPagePrintExport(p);
  if(p==="recycle-bin")refreshRecycleBin();if(p==="edition-list")refreshEditionView();if(p==="edition-grades")refreshEditionGradeSheet();if(p==="edition-debtors")refreshEditionDebtors();if(p==="edition-em-list")refreshEmList();if(p==="edition-em-notes")refreshEmNotes();
  if(currentProfile?.role==="parent"){

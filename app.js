@@ -16,6 +16,8 @@ const KEY="lr_school_v1";
 const SUPABASE_URL="https://bsmrwupcbhwoquwjdtvi.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_ipZHSXMiaI3KGr--HWVpew_b3PpP57H";
 const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+// Exposer immédiatement la connexion : une erreur ultérieure dans un module secondaire ne doit pas masquer le formulaire.
+window.login=login;
 let currentProfile=null;
 let pedagogySelectedClassId=0;
 let pedagogySelectedSubjectId=0;

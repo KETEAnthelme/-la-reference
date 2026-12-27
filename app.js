@@ -1533,12 +1533,16 @@ async function exportEducMasterTemplate(){
  let filled=0,skippedNotes=0,excludedRows=0;
  const rowHasNotes=new Map(),rowIdentity=new Map(),rowRanges=new Map();
  const cellKey=(sheet,row)=>sheet+"|"+row;
- const setCell=(ws,r,c,value)=>{
+ const setNoteCell=(ws,r,c,value)=>{
   if(c===undefined||c===null||c<0)return false;
   const addr=XLSX.utils.encode_cell({r,c});
   if(value===undefined||value===null||value===""){if(ws[addr])ws[addr]={...ws[addr],t:"s",v:""};skippedNotes++;return false;}
   const n=Number(value);if(!Number.isFinite(n)){if(ws[addr])ws[addr]={...ws[addr],t:"s",v:""};skippedNotes++;return false;}
   ws[addr]={...(ws[addr]||{}),t:"n",v:n};filled++;return true;
+ };
+ const setTextCell=(ws,r,c,value)=>{
+  if(c===undefined||c===null||c<0)return;
+  const addr=XLSX.utils.encode_cell({r,c});ws[addr]={...(ws[addr]||{}),t:"s",v:String(value??"")};
  };
  const blankRow=(ws,r)=>{
   const range=ws["!ref"]?XLSX.utils.decode_range(ws["!ref"]):null;if(!range)return;
@@ -1554,13 +1558,13 @@ async function exportEducMasterTemplate(){
   rowIdentity.set(k,{ws,row:x.row,st,matricule:x.matricule,cols});
   let has=false;
   if(level==="college"){
-   has=setCell(ws,x.row,x.cols.inter,emFindGradeNote(st.id,x.subjectId,period,year,"inter"))||has;
-   has=setCell(ws,x.row,x.cols.d1,emFindGradeNote(st.id,x.subjectId,period,year,"d1"))||has;
-   has=setCell(ws,x.row,x.cols.d2,emFindGradeNote(st.id,x.subjectId,period,year,"d2"))||has;
+   has=setNoteCell(ws,x.row,x.cols.inter,emFindGradeNote(st.id,x.subjectId,period,year,"inter"))||has;
+   has=setNoteCell(ws,x.row,x.cols.d1,emFindGradeNote(st.id,x.subjectId,period,year,"d1"))||has;
+   has=setNoteCell(ws,x.row,x.cols.d2,emFindGradeNote(st.id,x.subjectId,period,year,"d2"))||has;
   }else{
    const findType=type=>db.grades.find(g=>String(g.studentId)===String(st.id)&&String(g.matterId)===String(x.subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type))?.note;
-   has=setCell(ws,x.row,x.cols.obtained,findType("Note obtenue — "+x.sheet))||has;
-   has=setCell(ws,x.row,x.cols.perfectionnement,findType("Perfectionnement — "+x.sheet))||has;
+   has=setNoteCell(ws,x.row,x.cols.obtained,findType("Note obtenue — "+x.sheet))||has;
+   has=setNoteCell(ws,x.row,x.cols.perfectionnement,findType("Perfectionnement — "+x.sheet))||has;
   }
   if(has)rowHasNotes.set(k,true);
  }
@@ -1571,9 +1575,9 @@ async function exportEducMasterTemplate(){
    const k=cellKey(name,r),identity=rowIdentity.get(k);
    if(!known.has(r)||!rowHasNotes.get(k)){blankRow(ws,r);if(known.has(r))excludedRows++;continue;}
    if(identity){
-    setCell(ws,r,identity.cols.mat,identity.st.educmasterId||identity.matricule||"");
-    setCell(ws,r,identity.cols.nom,identity.st.lastName||identity.st.name||"");
-    setCell(ws,r,identity.cols.pre,identity.st.firstName||"");
+    setTextCell(ws,r,identity.cols.mat,identity.st.educmasterId||identity.matricule||"");
+    setTextCell(ws,r,identity.cols.nom,identity.st.lastName||identity.st.name||"");
+    setTextCell(ws,r,identity.cols.pre,identity.st.firstName||"");
    }
   }
  }

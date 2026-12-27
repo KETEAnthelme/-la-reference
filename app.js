@@ -1437,7 +1437,7 @@ async function previewEducMasterImport(){
    const k=key(st.lastName,st.firstName);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);
    const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}
   }
-  const unmatched=[],conflicts=[],mapped=new Set(),sheets=[],updates=new Map();
+  const unmatched=[],conflicts=[],mapped=new Set(),sheets=[],updates=new Map(),learnerRows=[];
   const match=(mat,n,p)=>{
    const k=key(n,p),names=byName.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];
    if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st,ok:true}: {student:null,reason:"Matricule associé à un autre nom"};}
@@ -1456,6 +1456,7 @@ async function previewEducMasterImport(){
     const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();
     if(!mat&&!nom&&!pre)continue;
     const result=match(mat,nom,pre),st=result.student;
+    if(!learnerRows.some(z=>z.sheet===sn&&z.row===r))learnerRows.push({sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""});
     if(!st){unmatched.push({sheet:sn,mat,nom,pre,reason:result.reason});continue;}
     if(!subject){unmatched.push({sheet:sn,mat,nom,pre,reason:"Matière non reconnue dans LA RÉFÉRENCE"});continue;}
     if(ix.inter<0||ix.d1<0||ix.d2<0){unmatched.push({sheet:sn,mat,nom,pre,reason:"Colonnes des trois évaluations introuvables"});continue;}
@@ -1464,10 +1465,10 @@ async function previewEducMasterImport(){
     emTemplateRows.push({level,sheet:sn,row:r,studentId:st.id,subjectId:subject.id,cols:ix,matricule:mat,identityConfirmed:true});
    }
   }
-  emTemplateMatricules=[...updates.values()];
+  emTemplateMatricules=[...updates.values()];emTemplateLearners=learnerRows;emSelectedSheets=sheets.filter(x=>x.subject!=="Matière non reconnue").map(x=>x.name);
   emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
   const noteCount=db.grades.filter(g=>String(g.yearId||"")===String(selectedSchoolYearId||"")&&g.period===period&&students.some(st=>String(st.id)===String(g.studentId))).length;
-  document.getElementById("emPreview").innerHTML=`<div class="cards">${stat("Élèves identifiés",mapped.size)}${stat("Numéros à attribuer",emTemplateMatricules.length)}${stat("Lignes laissées vides",unmatched.length)}${stat("Notes disponibles",noteCount)}</div><p class="muted">Feuilles analysées : ${sheets.map(x=>esc(x.name)+" ("+esc(x.subject)+")").join(" · ")}</p>${unmatched.length?`<div class="notice">Lignes non remplies : ${unmatched.map(x=>esc(x.nom+" "+x.pre+" — "+x.sheet+" : "+x.reason)).join("; ")}</div>`:"<div class='notice'>Toutes les identités reconnues sont uniques dans la classe sélectionnée.</div>"}<p class="muted">${emTemplateRows.length} lignes identifiées seront remplies. Les lignes non identifiées ou ambiguës ne recevront ni numéro ni note.</p>`;
+  document.getElementById("emPreview").innerHTML=`<div class="cards">${stat("Élèves identifiés",mapped.size)}${stat("Numéros à attribuer",emTemplateMatricules.length)}${stat("Lignes non identifiées",unmatched.length)}${stat("Notes disponibles",noteCount)}</div><h4>1. Choisir les matières à remplir</h4><div class="form-grid">${sheets.map(x=>`<label><input type="checkbox" class="emSheetChoice" value="${esc(x.name)}" ${x.subject!=="Matière non reconnue"?"checked":""} onchange="updateEmSelectedSheets()"> ${esc(x.name)} — ${esc(x.subject)}</label>`).join("")}</div><h4>2. Liste des élèves du fichier</h4><div class="table-wrap"><table class="table"><thead><tr><th>Matricule EducMaster</th><th>Nom</th><th>Prénoms</th><th>Correspondance LA RÉFÉRENCE</th><th>État</th></tr></thead><tbody>${learnerRows.map(x=>{const st=db.students.find(z=>String(z.id)===String(x.studentId));return `<tr><td>${esc(x.mat||"")}</td><td>${esc(x.nom)}</td><td>${esc(x.pre)}</td><td>${esc(st?st.name:"—")}</td><td>${st?"Identifié":"Non identifié — notes laissées vides"}</td></tr>`}).join("")}</tbody></table></div><p class="muted">${emTemplateRows.length} lignes identifiées dans ${sheets.length} feuilles. Les élèves non identifiés ou ambigus ne recevront ni numéro ni note. Les numéros absents peuvent être attribués après confirmation.</p>`;
   document.getElementById("emExportTemplateBtn").disabled=!emTemplateRows.length;
  }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];document.getElementById("emPreview").innerHTML=`<div class="notice">Lecture impossible : ${esc(e.message||e)}</div>`;}
 }
@@ -1480,6 +1481,7 @@ async function applyEducMasterImport(){
  for(let i=0;i<payload.length;i+=100){const {error}=await supabaseClient.from("notes").insert(payload.slice(i,i+100));if(error){notifyError("Import EducMaster interrompu après "+i+" notes",error);return;}}
  emPendingImport=[];emStudentUpdates=[];await loadLiveData();showPage("edition-em-notes");alert(updates.length+" numéro(s) attribué(s) et "+count+" note(s) importée(s). Le classeur EducMaster d’origine reste disponible pour l’export.");
 }
+async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelectorAll(".emSheetChoice:checked")].map(x=>x.value);const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emSelectedSheets.length;}
 async function exportEducMasterTemplate(){
  if(!emTemplateWorkbook||!emTemplateMeta)return alert("Chargez d’abord le modèle officiel EducMaster.");
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");
@@ -1489,6 +1491,7 @@ async function exportEducMasterTemplate(){
  const find=(studentId,subjectId,type)=>db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type));
  let filled=0,empty=0;
  for(const x of emTemplateRows){
+  if(!emSelectedSheets.includes(x.sheet))continue;
   const ws=wb.Sheets[x.sheet];if(!ws)continue;const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
   const put=(r,c,v)=>{if(c>=0&&c!==undefined){ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};}};
   put(x.row,0,st.educmasterId||x.matricule||"");put(x.row,1,st.lastName||st.name||"");put(x.row,2,st.firstName||"");

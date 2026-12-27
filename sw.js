@@ -1,4 +1,4 @@
-const CACHE_NAME="la-reference-shell-v7";
+const CACHE_NAME="la-reference-shell-v8";
 const APP_SHELL=[
   "/",
   "/index.html",
@@ -44,16 +44,24 @@ self.addEventListener("fetch",event=>{
   }
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE_NAME);
-    const cached=await cache.match(req,{ignoreSearch:true});
-    if(cached){
-      event.waitUntil(fetch(req).then(res=>{
-        if(res.ok)return cache.put(url.pathname,res.clone());
-      }).catch(()=>{}));
-      return cached;
+    // Toujours demander la dernière version des scripts et styles pour éviter
+    // de garder un ancien module de connexion après une mise à jour.
+    const isAppAsset=/\\.(js|css)$/.test(url.pathname);
+    if(isAppAsset){
+      try{
+        const fresh=await fetch(req,{cache:"no-store"});
+        if(fresh.ok)await cache.put(url.pathname,fresh.clone());
+        return fresh;
+      }catch(_){
+        const offline=await cache.match(req,{ignoreSearch:true});
+        return offline||Response.error();
+      }
     }
+    const cached=await cache.match(req,{ignoreSearch:true});
+    if(cached)return cached;
     try{
       const res=await fetch(req);
-      if(res.ok)cache.put(url.pathname,res.clone()).catch(()=>{});
+      if(res.ok)await cache.put(url.pathname,res.clone());
       return res;
     }catch(_){return Response.error();}
   })());

@@ -1487,7 +1487,7 @@ async function exportEducMasterTemplate(){
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");
  if(!emSelectedSheets.length)return alert("Cochez au moins une matière à exporter.");
  // Les numéros ne sont enregistrés qu'après identification unique et au moment de l'export validé.
- if(emTemplateMatricules.length&&!confirm("Attribuer automatiquement "+emTemplateMatricules.length+" numéro(s) EducMaster aux élèves identifiés sans ambiguïté, puis exporter uniquement les notes déjà saisies ?"))return;
+ // L’action d’export valide automatiquement l’attribution des numéros pour les élèves identifiés sans ambiguïté.
  for(const x of emTemplateMatricules){
   const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId);
   if(error){notifyError("Attribution du numéro EducMaster",error);return;}

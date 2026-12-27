@@ -1,4 +1,4 @@
-const CACHE_NAME="la-reference-shell-v15";
+const CACHE_NAME="la-reference-shell-v16";
 const APP_SHELL=[
   "/",
   "/index.html",

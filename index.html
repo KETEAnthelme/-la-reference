@@ -50,56 +50,72 @@
     <div class="brand"><span class="logo">LR</span><div><b>GROUPE SCOLAIRE LA RÉFÉRENCE</b><small>Plateforme de gestion scolaire</small></div></div>
     <nav class="main-nav">
       <button class="home-nav" data-page="dashboard" onclick="showPage('dashboard')">Accueil</button>
-      <details class="nav-group"><summary>ACTEURS</summary>
-        <button data-page="students" onclick="showPage('students')">Apprenants</button>
+
+      <details class="nav-group">
+        <summary>SCOLARITÉ</summary>
+        <button data-page="students" onclick="showPage('students')">Inscriptions et apprenants</button>
+        <button data-page="classes" onclick="showPage('classes')">Classes et années scolaires</button>
+        <button data-page="groups" onclick="showPage('groups')">Groupes pédagogiques M1/M2/M3</button>
+        <button data-page="parents" onclick="showPage('parents')">Parents et responsables</button>
+        <button data-page="cards" onclick="showPage('cards')">Cartes scolaires</button>
+      </details>
+
+      <details class="nav-group">
+        <summary>PÉDAGOGIE</summary>
+        <details class="sub-group">
+          <summary>Organisation pédagogique</summary>
+          <button data-page="schedule" onclick="showPage('schedule')">Emplois du temps</button>
+          <button data-page="ped-assign-teachers" onclick="showPage('ped-assign-teachers')">Affectation des enseignants</button>
+          <button data-page="ped-assign-subjects" onclick="showPage('ped-assign-subjects')">Affectation des matières et coefficients</button>
+        </details>
+        <details class="sub-group">
+          <summary>Notes et évaluations</summary>
+          <button data-page="grades" onclick="showPage('grades')">Saisie des notes</button>
+          <button data-page="ped-interrogations" onclick="showPage('ped-interrogations')">Moyennes des interrogations</button>
+        </details>
+        <details class="sub-group">
+          <summary>Résultats scolaires</summary>
+          <button data-page="ped-student-averages" onclick="showPage('ped-student-averages')">Moyennes par apprenant</button>
+          <button data-page="ped-subject-averages" onclick="showPage('ped-subject-averages')">Moyennes par matière</button>
+          <button data-page="ped-term-averages" onclick="showPage('ped-term-averages')">Moyennes générales par classe et session</button>
+          <button data-page="ped-annual" onclick="showPage('ped-annual')">Moyennes annuelles et passage</button>
+          <button data-page="bulletins" onclick="showPage('bulletins')">Bulletins trimestriels</button>
+          <button data-page="ped-statistics" onclick="showPage('ped-statistics')">Statistiques scolaires</button>
+        </details>
+      </details>
+
+      <details class="nav-group">
+        <summary>FINANCES</summary>
+        <button data-page="payments" onclick="showPage('payments')">Frais de scolarité et encaissements</button>
+        <button data-page="finance-movements" onclick="showPage('finance-movements')">Mouvements financiers et impayés</button>
+        <button data-page="support-fees" onclick="showPage('support-fees')">Photocopies et supports</button>
+        <button data-page="edition-debtors" onclick="showPage('edition-debtors')">Liste des débiteurs</button>
+      </details>
+
+      <details class="nav-group">
+        <summary>PERSONNEL ET VIE SCOLAIRE</summary>
         <button data-page="teachers" onclick="showPage('teachers')">Enseignants</button>
         <button data-page="hr" onclick="showPage('hr')">Gestion du personnel / RH</button>
-        <button data-page="attendance" onclick="showPage('attendance')">Disciplines et présences</button>
-        <button data-page="reports" onclick="showPage('reports')">Infos synthèse</button>
+        <button data-page="attendance" onclick="showPage('attendance')">Présences et disciplines</button>
       </details>
-      <details class="nav-group"><summary>GESTIONS COURANTES</summary>
-        <details class="sub-group"><summary>SCOLARITÉ</summary>
-          <button data-page="classes" onclick="showPage('classes')">Classes année scolaire</button>
-          <button data-page="groups" onclick="showPage('groups')">Groupes pédagogiques M1/M2/M3</button>
-          <button data-page="students" onclick="showPage('students')">Inscriptions et apprenants</button>
-        </details>
-        <details class="sub-group"><summary>PÉDAGOGIE</summary>
-          <button data-page="schedule" onclick="showPage('schedule')">Emploi du temps des classes et des professeurs</button>
-          <button data-page="ped-assign-teachers" onclick="showPage('ped-assign-teachers')">Affectation des enseignants</button>
-          <button data-page="ped-assign-subjects" onclick="showPage('ped-assign-subjects')">Affectation des matières</button>
-          <button data-page="ped-interrogations" onclick="showPage('ped-interrogations')">Moyenne des interrogations</button>
-          <button data-page="ped-student-averages" onclick="showPage('ped-student-averages')">Moyenne par apprenant</button>
-          <button data-page="ped-subject-averages" onclick="showPage('ped-subject-averages')">Moyennes par matière</button>
-          <button data-page="grades" onclick="showPage('grades')">Saisie de notes par matière / classe</button>
-          <button data-page="ped-term-averages" onclick="showPage('ped-term-averages')">Moyennes générales par classe et par session</button>
-          <button data-page="bulletins" onclick="showPage('bulletins')">Bulletins trimestriels par classe</button>
-          <button data-page="cards" onclick="showPage('cards')">Cartes scolaires</button>
-          <button data-page="ped-statistics" onclick="showPage('ped-statistics')">Statistiques scolaires trimestrielles par classe</button>
-        </details>
-      </details>
-      <details class="nav-group"><summary>FINANCES</summary>
-        <button data-page="payments" onclick="showPage('payments')">Frais de scolarité</button>
-        <button data-page="finance-movements" onclick="showPage('finance-movements')">Mouvements et impayés</button>
-        <button data-page="support-fees" onclick="showPage('support-fees')">Photocopies/support — impayés par classe</button>
-      </details>
-      <details class="nav-group"><summary>ADMINISTRATION</summary>
-        <button data-page="settings" onclick="showPage('settings')">Mon compte et paramètres</button>
-        <button data-page="settings" onclick="showPage('settings')">Établissements</button>
-        <button data-page="access" onclick="showPage('access')">Comptes et autorisations</button>
-        <button data-page="classes" onclick="showPage('classes')">Examens, périodes et matières</button>
-      </details>
-      <details class="nav-group"><summary>ÉDITION</summary>
-        <button data-page="edition-list" onclick="showPage('edition-list')">Liste par classe</button>
-        <button data-page="edition-grades" onclick="showPage('edition-grades')">Fiche de notes</button>
+
+      <details class="nav-group">
+        <summary>ÉDITIONS ET RAPPORTS</summary>
+        <button data-page="edition-list" onclick="showPage('edition-list')">Listes des apprenants par classe</button>
+        <button data-page="edition-grades" onclick="showPage('edition-grades')">Fiches de notes</button>
+        <button data-page="edition" onclick="showPage('edition')">Édition complète par classe (A4)</button>
         <button data-page="edition-em-list" onclick="showPage('edition-em-list')">Liste pour EDUCMASTER</button>
         <button data-page="edition-em-notes" onclick="showPage('edition-em-notes')">Notes pour EDUCMASTER</button>
-        <button data-page="edition-debtors" onclick="showPage('edition-debtors')">Liste des impayés</button>
-        <button data-page="recycle-bin" onclick="showPage('recycle-bin')">Corbeille générale</button>
-        <button data-page="edition" onclick="showPage('edition')">Édition complète par classe (A4)</button>
-        <button data-page="bulletins" onclick="showPage('bulletins')">Bulletins scolaires</button>
-        <button data-page="cards" onclick="showPage('cards')">Cartes scolaires</button>
-        <button data-page="reports" onclick="showPage('reports')">Grille de scolarité et résultats</button>
+        <button data-page="reports" onclick="showPage('reports')">Rapports et synthèses</button>
       </details>
+
+      <details class="nav-group">
+        <summary>ADMINISTRATION</summary>
+        <button data-page="settings" onclick="showPage('settings')">Paramètres et établissements</button>
+        <button data-page="access" onclick="showPage('access')">Comptes et autorisations</button>
+        <button data-page="recycle-bin" onclick="showPage('recycle-bin')">Corbeille générale</button>
+      </details>
+
       <button class="logout" onclick="logout()">Déconnexion</button>
     </nav>
   </aside>

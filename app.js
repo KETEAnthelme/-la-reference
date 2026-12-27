@@ -312,19 +312,25 @@ async function previewEducMasterStudents(){
  if(!liveMode||!activeSiteId)return alert("Connectez-vous à l’établissement.");
  try{
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false}),records=new Map();
-  for(const sn of wb.SheetNames){const data=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null});if(!data.length)continue;const headers=(data[0]||[]).map(emNorm);let im=headers.indexOf("matricule"),inn=headers.indexOf("nom"),ip=headers.indexOf("prenoms");if(im<0||inn<0||ip<0)continue;
-   for(let r=1;r<data.length;r++){const row=data[r],mat=emMat(row[im]),nom=String(row[inn]??"").trim(),prenoms=String(row[ip]??"").trim();if(mat&&nom&&prenoms){const old=records.get(mat);if(!old)records.set(mat,{mat,nom,prenoms});}}
+  for(const sn of wb.SheetNames){const data=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null});if(!data.length)continue;const headers=(data[0]||[]).map(emNorm);const im=headers.indexOf("matricule"),inn=headers.indexOf("nom"),ip=headers.indexOf("prenoms");if(im<0||inn<0||ip<0)continue;
+   for(let r=1;r<data.length;r++){const row=data[r],mat=emMat(row[im]),nom=String(row[inn]??"").trim(),prenoms=String(row[ip]??"").trim();if(mat&&nom&&prenoms&&!records.has(mat))records.set(mat,{mat,nom,prenoms});}
   }
-  const students=db.students.filter(x=>String(x.classId)===String(classId)),byName=new Map();
-  for(const st of students){const k=emIdentity(st.lastName)+"|"+emIdentity(st.firstName);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);}
+  const all=db.students.filter(x=>String(x.establishment||activeSiteId)===String(activeSiteId));
+  const key=(n,p)=>emIdentity(n)+"|"+emIdentity(p),byName=new Map();
+  for(const st of all){for(const k of new Set([key(st.lastName,st.firstName),key(st.firstName,st.lastName)])){if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);}}
   const used=new Set(),rows=[];
-  for(const rec of records.values()){const hits=byName.get(emIdentity(rec.nom)+"|"+emIdentity(rec.prenoms))||[];let status="Introuvable",student=null;
-   if(hits.length===1){student=hits[0];const owner=db.students.find(x=>emMat(x.educmasterId)===rec.mat&&String(x.id)!==String(student.id));if(owner)status="Numéro déjà attribué à un autre élève";else if(used.has(rec.mat))status="Numéro répété dans le fichier";else{status=emMat(student.educmasterId)===rec.mat?"Déjà attribué":"À attribuer";used.add(rec.mat);if(status==="À attribuer")emStudentUpdates.push({id:student.id,numero_educmaster:rec.mat,student:student.name,mat:rec.mat});}}
-   else if(hits.length>1)status="Plusieurs élèves portent le même nom";
+  for(const rec of records.values()){
+   const hits=[...new Map((byName.get(key(rec.nom,rec.prenoms))||[]).map(x=>[String(x.id),x])).values()];let status="Introuvable";
+   if(hits.length===1){const st=hits[0],cls=db.classes.find(c=>String(c.id)===String(st.classId)),owner=all.find(x=>emMat(x.educmasterId)===rec.mat&&String(x.id)!==String(st.id));
+    if(String(st.classId)!==String(classId))status="Élève trouvé dans "+(cls?.name||"une autre classe");
+    else if(owner)status="Numéro déjà attribué à un autre élève";
+    else if(used.has(rec.mat))status="Numéro répété dans le fichier";
+    else{status=emMat(st.educmasterId)===rec.mat?"Déjà attribué":"À attribuer";used.add(rec.mat);if(status==="À attribuer")emStudentUpdates.push({id:st.id,numero_educmaster:rec.mat,student:st.name,mat:rec.mat});}
+   }else if(hits.length>1)status="Plusieurs élèves portent le même nom";
    rows.push({...rec,status});
   }
   const ready=rows.filter(x=>x.status==="À attribuer").length,already=rows.filter(x=>x.status==="Déjà attribué").length,issues=rows.length-ready-already;
-  out.innerHTML=`<div class="cards">${stat("Lignes apprenants",rows.length)}${stat("Numéros à attribuer",ready)}${stat("Déjà attribués",already)}${stat("À vérifier",issues)}</div><div class="table-wrap"><table class="table"><thead><tr><th>Numéro EducMaster</th><th>Nom</th><th>Prénoms</th><th>Correspondance</th></tr></thead><tbody>${rows.slice(0,30).map(x=>`<tr><td>${esc(x.mat)}</td><td>${esc(x.nom)}</td><td>${esc(x.prenoms)}</td><td>${esc(x.status)}</td></tr>`).join("")}</tbody></table></div><p class="muted">Aperçu limité à 30 lignes. Seules les correspondances exactes et uniques seront mises à jour. Les élèves introuvables ne seront pas créés.</p>`;
+  out.innerHTML=`<div class="cards">${stat("Lignes apprenants",rows.length)}${stat("Numéros à attribuer",ready)}${stat("Déjà attribués",already)}${stat("À vérifier",issues)}</div><div class="table-wrap"><table class="table"><thead><tr><th>Numéro EducMaster</th><th>Nom</th><th>Prénoms</th><th>Correspondance</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.mat)}</td><td>${esc(x.nom)}</td><td>${esc(x.prenoms)}</td><td>${esc(x.status)}</td></tr>`).join("")}</tbody></table></div><p class="muted">Toutes les ${rows.length} lignes sont affichées. Les élèves trouvés dans une autre classe sont signalés. Seules les correspondances uniques dans la classe choisie seront mises à jour.</p>`;
   btn.disabled=!ready;
  }catch(e){out.innerHTML=`<div class="notice">Lecture impossible : ${esc(e.message||e)}</div>`;emStudentUpdates=[];}
 }
@@ -1486,7 +1492,7 @@ function exportEducMasterWorkbook(){
  const students=db.students.filter(s=>Number(s.classId)===classId).sort((a,b)=>a.name.localeCompare(b.name,"fr"));if(!students.length)return alert("Aucun élève dans cette classe.");const wb=XLSX.utils.book_new();
  if(level==="college"){
   const selectedSubjects=liveSubjects;
-  selectedSubjects.forEach(m=>{const data=[["Matricule","Nom","Prénoms","Moy. interro","Devoir 1","Devoir 2"],...students.map(s=>{const find=t=>db.grades.find(g=>Number(g.studentId)===Number(s.id)&&Number(g.matterId)===Number(m.id)&&g.period===period&&emNorm(g.type)===emNorm(t))?.note;return [s.educmasterId||"",s.lastName||s.name,s.firstName||"",find("Moyenne d’interrogation")??"",find("Premier devoir")??"",find("Deuxième devoir")??""];})];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),m.nom.slice(0,31));});
+  selectedSubjects.forEach(m=>{const data=[["Matricule","Nom","Prénoms","Moy. interro","Devoir 1","Devoir 2"],...students.map(s=>{const find=t=>db.grades.find(g=>Number(g.studentId)===Number(s.id)&&Number(g.matterId)===Number(m.id)&&g.period===period&&String(g.yearId||"")===String(selectedSchoolYearId||"")&&emNorm(g.type)===emNorm(t))?.note;return [s.educmasterId||"",s.lastName||s.name,s.firstName||"",find("Moyenne d’interrogation")??"",find("Premier devoir")??"",find("Deuxième devoir")??""];})];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),m.nom.slice(0,31));});
  }else{
   const evals=["Évaluation formative 1","Évaluation sommative 1","Évaluation sommative 2","Évaluation sommative 3"];
   evals.forEach(ev=>{const headers=["Matricule","Nom","Prénoms"],sub=["","",""];liveSubjects.forEach(m=>{headers.push(m.nom,"");sub.push("Note obtenue","Note perfectionnement")});const data=[headers,sub,...students.map(s=>{const row=[s.educmasterId||"",s.lastName||s.name,s.firstName||""];liveSubjects.forEach(m=>{const find=t=>db.grades.find(g=>Number(g.studentId)===Number(s.id)&&Number(g.matterId)===Number(m.id)&&g.period===period&&String(g.yearId||"")===String(selectedSchoolYearId||"")&&emNorm(g.type)===emNorm(t+" — "+ev))?.note;row.push(find("Note obtenue")??"",find("Perfectionnement")??"")});return row;})];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),ev.slice(0,31));});

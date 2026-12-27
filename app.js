@@ -295,8 +295,8 @@ function exportEmList(){editionCsv('LA_REFERENCE_LISTE_EDUCMASTER.csv',['N°','M
 function editionEducMasterNotesPage(){return pageShell('Remplir le modèle Excel EDUCMASTER','Importez le modèle officiel demandé par EducMaster. LA RÉFÉRENCE le remplit avec les notes déjà enregistrées dans votre gestion scolaire.','','',`
  <div class="card"><h3>1. Charger le modèle Excel officiel EducMaster</h3><div class="form-grid">
  <label>Niveau<select id="emLevel" onchange="educMasterLevelChanged()"><option value="college">Secondaire (collège / lycée)</option><option value="primaire">Primaire</option></select></label>
- <label>Classe<select id="emClass">${classSelectOptions()}</select></label>
- <label>Période<select id="emPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label>
+ <label>Classe<select id="emClass" onchange="resetEducMasterPreview()">${classSelectOptions()}</select></label>
+ <label>Période<select id="emPeriod" onchange="resetEducMasterPreview()"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label>
  <label>Modèle Excel demandé par EducMaster<input id="emFile" type="file" accept=".xlsx,.xls" onchange="previewEducMasterImport()"></label></div>
  <div class="notice" id="emFormatHint">Le fichier importé sert uniquement de modèle. Les notes proviennent de LA RÉFÉRENCE ; aucune note du fichier modèle ne sera importée dans la gestion.</div>
  <div id="emPreview" style="margin-top:12px"></div><div class="toolbar"><button class="btn primary" id="emExportTemplateBtn" disabled onclick="exportEducMasterTemplate()">Remplir et télécharger le modèle EducMaster</button></div></div>
@@ -1428,7 +1428,7 @@ function educMasterLevelChanged(){
 function emFindStudent(matricule){const key=emMat(matricule);return db.students.find(s=>emMat(s.educmasterId)===key&&Number(s.classId)===Number(val("emClass")));}
 function emFindSubject(name){const aliases={math:"mathematiques",mathgene:"mathematiques",mathsgene:"mathematiques",mathematique:"mathematiques",pct:"physiquechimietechnologie",physiquechimie:"physiquechimietechnologie",histgeo:"histoiregeographie",historiogeographie:"histoiregeographie",francaiscomecrite:"francaiscommunicationecrite",francaiscommunicationecrite:"francaiscommunicationecrite",francaislecture:"francaislecture",francaiscomprehensionecrite:"francaislecture",allemand:"allemand",anglais:"anglais",espagnol:"espagnol",eps:"educationphysiqueetsportive",conduite:"conduite",svt:"svt",est:"est"};const n=emNorm(name);const target=aliases[n]||n;const exact=liveSubjects.find(s=>emNorm(s.nom)===target||emNorm(s.code||"")===target);if(exact)return exact;const candidates=liveSubjects.filter(s=>{const sn=emNorm(s.nom),sc=emNorm(s.code||"");return sn===n||sc===n||sn===target||sc===target;});return candidates.length===1?candidates[0]:null;}
 function emFindGradeNote(studentId,subjectId,period,yearId,kind){
- const aliases={inter:["Moyenne d’interrogation","Moyenne interrogation","Moy. interro","Interrogation"],d1:["Premier devoir","Devoir 1","1er devoir"],d2:["Deuxième devoir","Deuxieme devoir","Devoir 2","2e devoir","Troisième devoir","Troisieme devoir","Devoir 3","3e devoir"]};
+ const aliases={inter:["Moyenne d’interrogation","Moyenne interrogation","Moy. interro","Interrogation"],d1:["Premier devoir","Devoir 1","1er devoir"],d2:["Deuxième devoir","Deuxieme devoir","Devoir 2","2e devoir"]};
  const names=aliases[kind]||[kind];const found=db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&g.period===period&&String(g.yearId||"")===String(yearId||"")&&names.some(n=>emNorm(g.type)===emNorm(n)));
  return found?.note;
 }

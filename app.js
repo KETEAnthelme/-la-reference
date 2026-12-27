@@ -1448,7 +1448,7 @@ function emFindGradeNote(studentId,subjectId,period,yearId,kind){
  const names=aliases[kind]||[kind];const found=db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&g.period===period&&String(g.yearId||"")===String(yearId||"")&&names.some(n=>emNorm(g.type)===emNorm(n)));
  return found?.note;
 }
-async function previewEducMasterImport(){
+async function previewEducMasterImport(){await ensureXlsx();
  const file=document.getElementById("emFile")?.files?.[0];if(!file)return;
  const exportBtn=document.getElementById("emExportTemplateBtn");if(exportBtn)exportBtn.disabled=true;
  if(!window.XLSX)return alert("Le lecteur Excel n’est pas chargé.");

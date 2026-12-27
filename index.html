@@ -14,7 +14,7 @@
 <body>
 <div id="login" class="login-screen">
   <div class="login-card">
-    <img class="login-hero" src="accueil-classe.jpg" alt="Réunion pédagogique dans une salle de classe du Groupe Scolaire La Référence : direction, censeur, enseignant, surveillant et apprenants">
+    <img class="login-hero" src="accueil-classe.jpg" loading="lazy" decoding="async" onerror="this.style.display=\'none\'" alt="Réunion pédagogique dans une salle de classe du Groupe Scolaire La Référence : direction, censeur, enseignant, surveillant et apprenants">
     <div class="brand-mark">LR</div>
     <h1>LA RÉFÉRENCE</h1>
     <p>Plateforme de gestion scolaire</p>
@@ -127,16 +127,16 @@
 </div>
 
 <div id="modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><h3 id="modalTitle"></h3><button onclick="closeModal()">×</button></div><div id="modalBody"></div></div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 window.addEventListener("error",function(e){
  const f=document.getElementById("loginFeedback");
  if(f && e && e.message){f.textContent="Erreur de chargement JavaScript : "+e.message+(e.lineno?" (ligne "+e.lineno+")":"");f.classList.remove("hidden");}
 });
 </script>
-<script src="app.js?v=20261227-install-login-fix2" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier principal est chargé mais le module de connexion est indisponible. Contactez le support avec une capture de cet écran.';f.classList.remove('hidden')} }},0)"></script>
-<script src="support-fees.js"></script>
+<script defer src="app.js?v=20261227-startup-recovery-fix3" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier principal est chargé mais le module de connexion est indisponible. Contactez le support avec une capture de cet écran.';f.classList.remove('hidden')} }},0)"></script>
+<script defer src="support-fees.js"></script>
 <script>
 (function(){
  let installPrompt=null;

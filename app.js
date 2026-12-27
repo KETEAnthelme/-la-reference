@@ -189,6 +189,8 @@ const pages={
  educmaster:()=>educMasterPage(),
  settings:()=>{const s=currentSite()||{};return pageShell("Paramètres","Informations de l'établissement sélectionné","Enregistrer","saveSettings",`<div class="card"><div class="form-grid"><label>Nom de l'établissement<input id="setSchool" value="${esc(s.nom||db.settings.school)}"></label><label>Directeur<input id="setDirector" value="${esc(s.directeur||db.settings.director)}"></label><label>Téléphone<input id="setPhone" value="${esc(s.telephone||db.settings.phone)}"></label><label>Adresse<input id="setAddress" value="${esc(s.adresse||db.settings.address)}"></label></div></div>`) }
 };
+// Référence publique pour les modules complémentaires chargés après le module principal.
+window.pages=pages;
 function recycleBinPage(){return pageShell("Corbeille générale","Restauration des notes et présences archivées — accès administrateur général","Actualiser","refreshRecycleBin()",'<div id="recycleBinContent" class="notice">Chargement de la corbeille…</div>');}
 async function refreshRecycleBin(){
  if(currentProfile?.role!=="administrateur_general")return;

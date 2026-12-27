@@ -46,7 +46,7 @@ self.addEventListener("fetch",event=>{
     const cache=await caches.open(CACHE_NAME);
     // Toujours demander la dernière version des scripts et styles pour éviter
     // de garder un ancien module de connexion après une mise à jour.
-    const isAppAsset=/\\.(js|css)$/.test(url.pathname);
+    const isAppAsset=/\.(js|css)$/.test(url.pathname);
     if(isAppAsset){
       try{
         const fresh=await fetch(req,{cache:"no-store"});

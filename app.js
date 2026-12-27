@@ -1516,7 +1516,7 @@ async function applyEducMasterImport(){
  for(let i=0;i<payload.length;i+=100){const {error}=await supabaseClient.from("notes").insert(payload.slice(i,i+100));if(error){notifyError("Import EducMaster interrompu après "+i+" notes",error);return;}}
  emPendingImport=[];emStudentUpdates=[];await loadLiveData();showPage("edition-em-notes");alert(updates.length+" numéro(s) attribué(s) et "+count+" note(s) importée(s). Le classeur EducMaster d’origine reste disponible pour l’export.");
 }
-async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelectorAll(".emSheetChoice:checked")].map(x=>x.value);const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emSelectedSheets.length;}
+async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelectorAll(".emSheetChoice:checked")].map(x=>x.value);const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emSelectedSheets.length||!emTemplateRows.length;}
 async function exportEducMasterTemplate(){
  if(!emTemplateWorkbook||!emTemplateMeta)return alert("Chargez d’abord le modèle officiel EducMaster.");
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");

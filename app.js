@@ -1417,7 +1417,12 @@ function emMat(v){return String(v??"").replace(/^'+/,"").replace(/\s/g,"").trim(
 function emNumber(v){if(v===null||v===undefined||v==="")return null;const n=Number(String(v).replace(",",".").trim());return Number.isFinite(n)?n:null;}
 function educMasterLevelChanged(){const h=document.getElementById("emFormatHint");if(h)h.textContent=val("emLevel")==="primaire"?"Primaire : 4 feuilles d’évaluation, avec Note obtenue et Note perfectionnement.":"Secondaire : une feuille par matière avec Matricule, Nom, Prénoms, Moy. interro, Devoir 1 et Devoir 2.";emPendingImport=[];const p=document.getElementById("emPreview");if(p)p.innerHTML="";const b=document.getElementById("emApplyBtn");if(b)b.disabled=true;}
 function emFindStudent(matricule){const key=emMat(matricule);return db.students.find(s=>emMat(s.educmasterId)===key&&Number(s.classId)===Number(val("emClass")));}
-function emFindSubject(name){const aliases={math:"mathematiques",mathgene:"mathematiques",mathsgene:"mathematiques",mathematique:"mathematiques",pct:"physiquechimietechnologie",physiquechimie:"physiquechimietechnologie",histgeo:"histoiregeographie",historiogeographie:"histoiregeographie",francaiscomecrite:"francaiscommunicationecrite","francaiscom ecrite":"francaiscommunicationecrite",francaislecture:"francaislecture","expresion ecrite":"francaiscommunicationecrite",expressionecrite:"francaiscommunicationecrite",comprehensiondelecrit:"francaislecture","dict ee":"dictee",est:"est"};const n=emNorm(name);const target=aliases[n]||n;const exact=liveSubjects.find(s=>emNorm(s.nom)===target||emNorm(s.code||"")===target);if(exact)return exact;const candidates=liveSubjects.filter(s=>{const sn=emNorm(s.nom);return sn===n||sn.includes(target)||target.includes(sn)});return candidates.length===1?candidates[0]:null;}
+function emFindSubject(name){const aliases={math:"mathematiques",mathgene:"mathematiques",mathsgene:"mathematiques",mathematique:"mathematiques",pct:"physiquechimietechnologie",physiquechimie:"physiquechimietechnologie",histgeo:"histoiregeographie",historiogeographie:"histoiregeographie",francaiscomecrite:"francaiscommunicationecrite",francaiscommunicationecrite:"francaiscommunicationecrite",francaislecture:"francaislecture",francaiscomprehensionecrite:"francaislecture",allemand:"allemand",anglais:"anglais",espagnol:"espagnol",eps:"educationphysiqueetsportive",conduite:"conduite",svt:"svt",est:"est"};const n=emNorm(name);const target=aliases[n]||n;const exact=liveSubjects.find(s=>emNorm(s.nom)===target||emNorm(s.code||"")===target);if(exact)return exact;const candidates=liveSubjects.filter(s=>{const sn=emNorm(s.nom),sc=emNorm(s.code||"");return sn===n||sc===n||sn===target||sc===target;});return candidates.length===1?candidates[0]:null;}
+function emFindGradeNote(studentId,subjectId,period,yearId,kind){
+ const aliases={inter:["Moyenne d’interrogation","Moyenne interrogation","Moy. interro","Interrogation"],d1:["Premier devoir","Devoir 1","1er devoir"],d2:["Deuxième devoir","Deuxieme devoir","Devoir 2","2e devoir","Troisième devoir","Troisieme devoir","Devoir 3","3e devoir"]};
+ const names=aliases[kind]||[kind];const found=db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&g.period===period&&String(g.yearId||"")===String(yearId||"")&&names.some(n=>emNorm(g.type)===emNorm(n)));
+ return found?.note;
+}
 async function previewEducMasterImport(){
  const file=document.getElementById("emFile")?.files?.[0];if(!file)return;
  if(!window.XLSX)return alert("Le lecteur Excel n’est pas chargé.");
@@ -1470,8 +1475,8 @@ async function exportEducMasterTemplate(){
   const ws=wb.Sheets[x.sheet];if(!ws)continue;const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
   const put=(r,c,v)=>{if(c>=0&&c!==undefined){ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};}};
   put(x.row,0,st.educmasterId||x.matricule||"");put(x.row,1,st.lastName||st.name||"");put(x.row,2,st.firstName||"");
-  const putNote=(col,type)=>{if(col<0)return;const g=find(st.id,x.subjectId,type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:col})]={t:"n",v:Number(g.note)};filled++;}else empty++;};
-  if(x.level==="college"){putNote(x.cols.inter,"Moyenne d’interrogation");putNote(x.cols.d1,"Premier devoir");putNote(x.cols.d2,"Deuxième devoir");}
+  const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:col})]={t:"n",v:Number(note)};filled++;}else empty++;};
+  if(x.level==="college"){putNote(x.cols.inter,"inter");putNote(x.cols.d1,"d1");putNote(x.cols.d2,"d2");}
   else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
  }
  const safe=emTemplateFileName.replace(/\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");

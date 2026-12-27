@@ -1,3 +1,5 @@
+// Registre global disponible immédiatement pour les modules complémentaires chargés ensuite.
+window.pages=window.pages||{};
 let xlsxLoadPromise=null;
 function ensureXlsx(){
  if(window.XLSX)return Promise.resolve(window.XLSX);

@@ -1605,7 +1605,7 @@ async function submitTemporaryPasswordChange(){
 async function login(){
  if(!supabaseClient){alert("Connexion impossible : le service Supabase ne s'est pas chargé.");return}
  const selectedRole=val("loginRole"),isAdmin=selectedRole==="administrateur_general",isParent=selectedRole==="parent";
- const btn=document.querySelector(".login-card button[onclick*="window.login"]");btn.disabled=true;btn.textContent="Connexion...";
+ const btn=document.querySelector('.login-card button[onclick*="window.login"]');btn.disabled=true;btn.textContent="Connexion...";
  try{
   let mustChangePassword=false;
   if(isAdmin){

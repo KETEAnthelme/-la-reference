@@ -9,7 +9,9 @@ let gradeEntryState={classId:0,yearId:0,period:'1er trimestre',studentId:0};
 let liveMode=false;
 let liveEducmasterCatalog=[];
 let liveParentPortal=null;
-let db=JSON.parse(localStorage.getItem(KEY)||"null")||{
+let storedDb=null;
+try{storedDb=JSON.parse(localStorage.getItem(KEY)||"null");}catch(storageError){console.warn("Anciennes données locales illisibles; les données officielles restent dans Supabase.",storageError);}
+let db=storedDb||{
  students:[],
  establishments:[
   {id:"SITE-001",name:"GROUPE SCOLAIRE LA RÉFÉRENCE — SIÈGE",city:"Cotonou, Gbèdjromèdjé"},

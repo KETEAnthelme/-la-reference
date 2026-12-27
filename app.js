@@ -1787,7 +1787,13 @@ async function login(){
    mustChangePassword=data.must_change_password===true;
    const {error:sessionError}=await supabaseClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(sessionError)throw sessionError;
   }
-  liveMode=true;await loadLiveData();
+  const feedback=document.getElementById("loginFeedback");
+  if(feedback){feedback.textContent="Identifiants acceptés. Chargement de votre espace scolaire…";feedback.classList.remove("hidden");}
+  liveMode=true;
+  await Promise.race([
+   loadLiveData(),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error("Le serveur met trop de temps à charger les données de votre établissement. Vérifiez votre connexion Internet puis réessayez. L'authentification a été acceptée.")),30000))
+  ]);
   if(!currentProfile?.actif)throw new Error("Ce compte est désactivé. Contactez l'administration.");
   const roleAliases={administrateur_general:["administrateur_general"],direction:["direction","directeur"],censeur:["censeur"],surveillant:["surveillant"],secretariat_caisse:["secretariat","secretaire","comptable","caissier"],parent:["parent"]};
   if(!(roleAliases[selectedRole]||[]).includes(currentProfile.role)){
@@ -1808,7 +1814,8 @@ async function login(){
   const message=e?.message||"Connexion impossible. Vérifiez les informations saisies ou contactez l'administration.";
   if(feedback){feedback.textContent="Échec de connexion : "+message;feedback.classList.remove("hidden");}
   else alert("Échec de connexion : "+message);
-  if(supabaseClient)await supabaseClient.auth.signOut();
+  // Ne pas bloquer l'écran si la déconnexion réseau prend trop de temps.
+  if(supabaseClient)supabaseClient.auth.signOut().catch(err=>console.warn("Déconnexion de sécurité différée :",err));
   currentProfile=null;liveMode=false;
  }finally{
   btn.disabled=false;btn.textContent="Se connecter";

@@ -4,18 +4,26 @@
   "short_name": "LA RÉFÉRENCE",
   "description": "Application de gestion scolaire du Groupe Scolaire LA RÉFÉRENCE",
   "lang": "fr",
-  "start_url": "/?source=installed-app",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#125da8",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }

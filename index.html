@@ -129,6 +129,11 @@
 <div id="modal" class="modal hidden"><div class="modal-card"><div class="modal-head"><h3 id="modalTitle"></h3><button onclick="closeModal()">×</button></div><div id="modalBody"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+if(!window.supabase||typeof window.supabase.createClient!=="function"){
+ document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\\/script>');
+}
+</script>
+<script>
 window.__lrBootError=null;
 window.addEventListener("error",function(e){
  if(e&&e.message)window.__lrBootError={message:e.message,file:e.filename||"",line:e.lineno||0,column:e.colno||0};

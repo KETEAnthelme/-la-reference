@@ -1473,7 +1473,7 @@ async function previewEducMasterImport(){await ensureXlsx();
    const k=key(n,p),names=byName.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];
    if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st}:{student:null,reason:"Matricule associé à un autre nom"};}
    if(ids.length>1)return {student:null,reason:"Matricule présent plusieurs fois"};
-   if(names.length===1){const st=names[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {student:null,reason:"Numéro EducMaster différent de celui du modèle"};return {student:st};}
+   if(names.length===1){const st=names[0];return {student:st,matchBy:"identite"};}
    if(names.length>1)return {student:null,reason:"Plusieurs élèves ont la même identité"};
    return {student:null,reason:"Élève non retrouvé dans cette classe"};
   };
@@ -1483,13 +1483,13 @@ async function previewEducMasterImport(){await ensureXlsx();
    if(ix.mat<0||ix.nom<0||ix.pre<0)continue;
    if(level==="college"){
     const cols={inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x.includes("devoir1")),d2:h.findIndex(x=>x.includes("devoir2"))};
-    const subject=emFindSubject(sn);if(cols.inter<0||cols.d1<0||cols.d2<0)continue;sheets.push({name:sn,subject:subject?.nom||"À associer",subjectId:subject?.id||""});emSheetMappings[sn]=subject?.id?String(subject.id):"";
+    const subject=emFindSubject(sn);if(cols.inter<0||cols.d1<0||cols.d2<0)continue;sheets.push({name:sn,subject:subject?.nom||"Matière à vérifier",subjectId:subject?.id||""});emSheetMappings[sn]=subject?.id?String(subject.id):"";
     for(let r=1;r<data.length;r++){
      const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;
      const result=match(mat,nom,pre),st=result.student;
      learnerRows.push({sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""});
      if(!st){unmatched.push({sheet:sn,mat,nom,pre,reason:result.reason});continue;}
-     mapped.add(String(st.id));if(mat&&!emMat(st.educmasterId))updates.set(String(st.id),{id:st.id,mat});
+     mapped.add(String(st.id));if(mat&&emMat(st.educmasterId)!==mat)updates.set(String(st.id),{id:st.id,mat});
      emTemplateRows.push({level,sheet:sn,row:r,studentId:st.id,subjectId:subject?.id||null,cols,identityCols:ix,matricule:mat,identityConfirmed:true});
     }
    }else{
@@ -1509,7 +1509,7 @@ async function previewEducMasterImport(){await ensureXlsx();
      const result=match(mat,nom,pre),st=result.student;
      if(!learnerRows.some(z=>z.sheet===sn&&z.row===r))learnerRows.push({sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""});
      if(!st){unmatched.push({sheet:sn,mat,nom,pre,reason:result.reason});continue;}
-     mapped.add(String(st.id));if(mat&&!emMat(st.educmasterId))updates.set(String(st.id),{id:st.id,mat});
+     mapped.add(String(st.id));if(mat&&emMat(st.educmasterId)!==mat)updates.set(String(st.id),{id:st.id,mat});
      for(const g of groups)emTemplateRows.push({level,sheet:sn,row:r,studentId:st.id,subjectId:g.subjectId,cols:{obtained:g.obtained,perfectionnement:g.perfectionnement},identityCols:ix,matricule:mat,identityConfirmed:true});
     }
    }

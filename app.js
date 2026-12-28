@@ -1455,7 +1455,8 @@ function rebuildEmTemplateRows(){
   }
  }
  emSelectedSheets=emSheetSourceMeta.filter(x=>emSheetMappings[x.name]).map(x=>x.name);
- const allReady=emSheetSourceMeta.length>0&&emSheetSourceMeta.every(x=>x.missing.length>0||!!emSheetMappings[x.name]);\n const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateRows.length||!allReady;
+ const allReady=emSheetSourceMeta.length>0&&emSheetSourceMeta.every(x=>x.missing.length>0||!!emSheetMappings[x.name]);
+ const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateRows.length||!allReady;
  const count=document.getElementById("emMappedCount");if(count)count.textContent=emSelectedSheets.length+" matière(s) associée(s), "+emTemplateRows.length+" ligne(s) prête(s).";
 }
 function updateEmSheetSubject(select){

@@ -1444,27 +1444,61 @@ function emFindGradeNote(studentId,subjectId,period,yearId,kind){
 }
 let emSheetSourceMeta=[];
 let emSheetMappings={};
+let emProcessedSheets=new Set();
+let emCurrentSheet="";
 function rebuildEmTemplateRows(){
  emTemplateRows=[];
  for(const sh of emSheetSourceMeta){
   const subjectId=emSheetMappings[sh.name];
   if(!subjectId||!sh.cols||sh.cols.some(v=>v<0))continue;
-  for(const learner of sh.learners){
-   if(!learner.studentId)continue;
-   emTemplateRows.push({level:"college",sheet:sh.name,row:learner.row,studentId:learner.studentId,subjectId:Number(subjectId),cols:sh.cols,matricule:learner.mat,identityConfirmed:true});
+  for(const learner of sh.learners)if(learner.studentId)emTemplateRows.push({level:"college",sheet:sh.name,row:learner.row,studentId:learner.studentId,subjectId:Number(subjectId),cols:sh.cols,matricule:learner.mat,identityConfirmed:true});
+ }
+ emSelectedSheets=emSheetSourceMeta.filter(x=>emSheetMappings[x.name]&&emProcessedSheets.has(x.name)).map(x=>x.name);
+ const usable=emSheetSourceMeta.filter(x=>!x.missing.length);
+ const allReady=usable.length>0&&usable.every(x=>!!emSheetMappings[x.name]&&emProcessedSheets.has(x.name));
+ const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateRows.length||!allReady;
+ const count=document.getElementById("emMappedCount");if(count)count.textContent=emSelectedSheets.length+" matière(s) automatisée(s) sur "+usable.length+".";
+}
+function emRenderSelectedSheet(){
+ const host=document.getElementById("emPreview");if(!host)return;
+ const sh=emSheetSourceMeta.find(x=>x.name===emCurrentSheet);
+ if(!sh){host.innerHTML="<div class='notice'>Aucune feuille exploitable trouvée dans le fichier.</div>";return;}
+ const options='<option value="">— Choisir la matière correspondante —</option>'+liveSubjects.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.nom)+'</option>').join("");
+ const stRows=sh.learners.map(x=>{const st=db.students.find(z=>String(z.id)===String(x.studentId));return '<tr><td>'+esc(x.nom)+'</td><td>'+esc(x.pre)+'</td><td>'+esc(x.mat||"")+'</td><td>'+esc(st?.name||"Non identifié")+'</td><td>'+ (x.studentId?"Identifié":esc(x.reason||"Non identifié"))+'</td></tr>'}).join("");
+ host.innerHTML='<div class="cards">'+stat("Élèves dans cette matière",sh.learners.length)+stat("Élèves identifiés",sh.learners.filter(x=>x.studentId).length)+stat("Non identifiés",sh.learners.filter(x=>!x.studentId).length)+'</div>'+
+ '<div class="form-grid"><label>1. Choisir la feuille / matière EducMaster<select id="emCurrentSheet" onchange="emChangeCurrentSheet(this.value)">'+emSheetSourceMeta.filter(x=>!x.missing.length).map(x=>'<option value="'+esc(x.name)+'" '+(x.name===emCurrentSheet?"selected":"")+'>'+esc(x.name)+(emProcessedSheets.has(x.name)?" — automatisée":"")+'</option>').join("")+'</select></label>'+
+ '<label>2. Matière dans LA RÉFÉRENCE<select id="emCurrentSubject" onchange="emSetCurrentSubject(this.value)">'+options+'</select></label></div>'+
+ '<p class="notice">'+(sh.missing.length?"Colonnes manquantes : "+esc(sh.missing.join(", ")):(emProcessedSheets.has(sh.name)?"Cette matière a déjà été automatisée. Vous pouvez la revoir.":"Vérifiez la matière, puis automatisez les notes de cette feuille."))+'</p>'+
+ '<div class="table-wrap"><table class="table"><thead><tr><th>Nom</th><th>Prénoms</th><th>Numéro EducMaster</th><th>Élève LA RÉFÉRENCE</th><th>Identification</th></tr></thead><tbody>'+stRows+'</tbody></table></div>'+
+ '<div class="button-row"><button class="btn primary" type="button" onclick="emAutomateCurrentSubject()" '+(sh.missing.length?"disabled":"")+'>'+(emProcessedSheets.has(sh.name)?"Réautomatiser cette matière":"Automatiser les notes de cette matière")+'</button><button class="btn light" type="button" onclick="emGoNextSheet()">Matière suivante</button></div>'+
+ '<div id="emMappedCount" class="notice"></div>';
+ const sel=document.getElementById("emCurrentSubject");if(sel)sel.value=emSheetMappings[sh.name]||"";
+ rebuildEmTemplateRows();
+}
+function emChangeCurrentSheet(name){emCurrentSheet=name;emRenderSelectedSheet();}
+function emSetCurrentSubject(id){const sh=emSheetSourceMeta.find(x=>x.name===emCurrentSheet);if(!sh)return;if(id)emSheetMappings[sh.name]=id;else delete emSheetMappings[sh.name];rebuildEmTemplateRows();}
+function emGoNextSheet(){const usable=emSheetSourceMeta.filter(x=>!x.missing.length),i=usable.findIndex(x=>x.name===emCurrentSheet);if(i<0||i>=usable.length-1)return alert("Vous êtes à la dernière matière exploitable.");emCurrentSheet=usable[i+1].name;emRenderSelectedSheet();}
+async function emAutomateCurrentSubject(){
+ const sh=emSheetSourceMeta.find(x=>x.name===emCurrentSheet),subjectId=emSheetMappings[emCurrentSheet];
+ if(!sh||!subjectId)return alert("Choisissez d’abord la matière correspondante.");
+ if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connexion à l’établissement requise.");
+ const matter=liveSubjects.find(x=>String(x.id)===String(subjectId));if(!matter)return alert("Matière introuvable.");
+ const period=emTemplateMeta.period,year=emTemplateMeta.yearId,types=[["inter","Moyenne d’interrogation",sh.cols[3]],["d1","Premier devoir",sh.cols[4]],["d2","Deuxième devoir",sh.cols[5]]],payload=[];
+ for(const learner of sh.learners){
+  if(!learner.studentId)continue;
+  for(const [kind,type,col] of types){
+   const raw=emTemplateWorkbook.Sheets[sh.name]&&XLSX.utils.sheet_to_json(emTemplateWorkbook.Sheets[sh.name],{header:1,defval:null})[learner.row]?.[col];
+   const note=emNumber(raw);if(note===null)continue;
+   const exists=db.grades.some(g=>String(g.studentId)===String(learner.studentId)&&String(g.matterId)===String(matter.id)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type));
+   if(!exists)payload.push({eleve_id:Number(learner.studentId),matiere_id:Number(matter.id),note,type_evaluation:type,periode:period,etablissement_id:activeSiteId,annee_scolaire_id:year?Number(year):null,coefficient_applique:Number(matter.coefficient)||1,observation:"Import EducMaster — "+sh.name});
   }
  }
- emSelectedSheets=emSheetSourceMeta.filter(x=>emSheetMappings[x.name]).map(x=>x.name);
- const allReady=emSheetSourceMeta.length>0&&emSheetSourceMeta.every(x=>x.missing.length>0||!!emSheetMappings[x.name]);
- const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateRows.length||!allReady;
- const count=document.getElementById("emMappedCount");if(count)count.textContent=emSelectedSheets.length+" matière(s) associée(s), "+emTemplateRows.length+" ligne(s) prête(s).";
+ if(!confirm("Enregistrer "+payload.length+" note(s) de "+matter.nom+" dans LA RÉFÉRENCE ? Les cases vides et notes déjà enregistrées seront ignorées."))return;
+ for(let i=0;i<payload.length;i+=100){const {error}=await supabaseClient.from("notes").insert(payload.slice(i,i+100));if(error){notifyError("Automatisation des notes interrompue",error);return;}}
+ await loadLiveData();emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();
+ alert(matter.nom+" : "+payload.length+" note(s) enregistrée(s). Vous pouvez choisir la matière suivante.");
 }
-function updateEmSheetSubject(select){
- const name=select.dataset.sheet;
- if(select.value)emSheetMappings[name]=select.value;else delete emSheetMappings[name];
- rebuildEmTemplateRows();
- const row=select.closest("tr");if(row){const status=row.querySelector(".em-map-status");if(status)status.textContent=select.value?"Matière associée":"À associer";}
-}
+async function updateEmSheetSubject(select){emSetCurrentSubject(select.value);}
 async function previewEducMasterImport(){
  const file=document.getElementById("emFile")?.files?.[0];if(!file)return;
  if(!window.XLSX)return alert("Le lecteur Excel n’est pas chargé.");
@@ -1472,68 +1506,36 @@ async function previewEducMasterImport(){
  const classId=val("emClass"),period=val("emPeriod"),level=val("emLevel");if(!classId)return alert("Choisissez une classe.");
  try{
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});
-  emTemplateWorkbook=wb;emTemplateFileName=file.name;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};
+  emTemplateWorkbook=wb;emTemplateFileName=file.name;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};emProcessedSheets=new Set();
   const students=db.students.filter(x=>String(x.classId)===String(classId)&&String(x.establishment||activeSiteId)===String(activeSiteId));
   const key=(n,p)=>emIdentity(n)+"|"+emIdentity(p),byName=new Map(),byMat=new Map();
-  for(const st of students){
-   const k=key(st.lastName,st.firstName);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);
-   const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}
-  }
-  const unmatched=[],mapped=new Set(),updates=new Map(),learnerRows=[];
-  const match=(mat,n,p)=>{
-   const k=key(n,p),names=byName.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];
-   if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st,ok:true}:{student:null,reason:"Matricule associé à un autre nom"};}
-   if(ids.length>1)return {student:null,reason:"Matricule présent plusieurs fois"};
-   if(names.length===1){const st=names[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {student:null,reason:"Numéro EducMaster différent de celui du modèle"};return {student:st,ok:true};}
-   if(names.length>1)return {student:null,reason:"Plusieurs élèves ont la même identité"};
-   return {student:null,reason:"Élève non retrouvé dans cette classe"};
-  };
+  for(const st of students){const k=key(st.lastName,st.firstName);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}}
+  const updates=new Map(),learnerRows=[];
+  const match=(mat,n,p)=>{const k=key(n,p),names=byName.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st}:{reason:"Matricule associé à un autre nom"};}if(ids.length>1)return {reason:"Matricule présent plusieurs fois"};if(names.length===1){const st=names[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {reason:"Numéro EducMaster différent de celui déjà enregistré"};return {student:st};}if(names.length>1)return {reason:"Plusieurs élèves ont la même identité"};return {reason:"Élève non retrouvé dans cette classe"};};
   for(const sn of wb.SheetNames){
-   const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
-   if(!data.length)continue;
-   if(level!=="college")continue;
-   const h=(data[0]||[]).map(emNorm);
-   const ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")),nom:h.findIndex(x=>x==="nom"||x==="nomdeleve"),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x==="prenomsdeleve"),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
-   const cols=[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2];
-   const missing=[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]].filter(x=>x[1]<0).map(x=>x[0]);
-   const auto=emFindSubject(sn);
-   const learners=[];
-   if(!missing.length){
-    for(let r=1;r<data.length;r++){
-     const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();
-     if(!mat&&!nom&&!pre)continue;
-     const result=match(mat,nom,pre),st=result.student;
-     const item={sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""};
-     learners.push(item);learnerRows.push(item);
-     if(!st)unmatched.push(item);
-     else{mapped.add(String(st.id));if(mat&&!emMat(st.educmasterId))updates.set(String(st.id),{id:st.id,mat});}
-    }
-   }
+   const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length||level!=="college")continue;
+   const h=(data[0]||[]).map(emNorm),ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")),nom:h.findIndex(x=>x==="nom"||x==="nomdeleve"),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x==="prenomsdeleve"),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
+   const cols=[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2],missing=[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]].filter(x=>x[1]<0).map(x=>x[0]),learners=[];
+   if(!missing.length)for(let r=1;r<data.length;r++){const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;const result=match(mat,nom,pre),st=result.student,item={sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""};learners.push(item);learnerRows.push(item);if(st&&mat&&!emMat(st.educmasterId))updates.set(String(st.id),{id:st.id,mat});}
    emSheetSourceMeta.push({name:sn,cols,missing,learners});
-   
   }
-  emTemplateMatricules=[...updates.values()];emTemplateLearners=learnerRows;
-  emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
-  rebuildEmTemplateRows();
-  const noteCount=db.grades.filter(g=>String(g.yearId||"")===String(selectedSchoolYearId||"")&&g.period===period&&students.some(st=>String(st.id)===String(g.studentId))).length;
-  const options='<option value="">— Choisir une matière —</option>'+liveSubjects.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.nom)+'</option>').join("");
-  document.getElementById("emPreview").innerHTML=`<div class="cards">${stat("Élèves identifiés",mapped.size)}${stat("Numéros à attribuer",emTemplateMatricules.length)}${stat("Lignes non identifiées",unmatched.length)}${stat("Notes disponibles",noteCount)}</div><div class="card" style="margin:12px 0"><p>Les élèves reconnus par leur nom et prénoms peuvent recevoir automatiquement leur numéro EducMaster présent dans le fichier source. Les numéros déjà attribués sont conservés ; les correspondances ambiguës ou contradictoires sont exclues.</p><button type="button" class="btn primary" onclick="emAssignIdentifiedNumbers()" ${emTemplateMatricules.length?"":"disabled"}>Attribuer automatiquement les ${emTemplateMatricules.length} numéro(s) EducMaster identifié(s)</button></div><h4>1. Associer chaque feuille à sa matière</h4><p class="muted">Choisissez une matière pour une feuille, puis passez à la suivante. L’association automatique proposée peut être modifiée.</p><div class="table-wrap"><table class="table"><thead><tr><th>Feuille du fichier source</th><th>Matière dans LA RÉFÉRENCE</th><th>Élèves identifiés</th><th>État</th></tr></thead><tbody>${emSheetSourceMeta.map(sh=>{const count=sh.learners.filter(x=>x.studentId).length;return `<tr><td>${esc(sh.name)}</td><td><select class="emSheetSubject" data-sheet="${esc(sh.name)}" onchange="updateEmSheetSubject(this)" ${sh.missing.length?"disabled":""}>${options}</select></td><td>${count}/${sh.learners.length}</td><td class="em-map-status">${sh.missing.length?"Colonnes absentes : "+esc(sh.missing.join(", ")):(emSheetMappings[sh.name]?"Matière associée":"À associer")}</td></tr>`}).join("")}</tbody></table></div><div id="emMappedCount" class="notice"></div><h4>2. Correspondance des élèves</h4><div class="table-wrap"><table class="table"><thead><tr><th>Feuille</th><th>Matricule EducMaster</th><th>Nom</th><th>Prénoms</th><th>Élève LA RÉFÉRENCE</th><th>État</th></tr></thead><tbody>${learnerRows.map(x=>{const st=db.students.find(z=>String(z.id)===String(x.studentId));return `<tr><td>${esc(x.sheet)}</td><td>${esc(x.mat||"")}</td><td>${esc(x.nom)}</td><td>${esc(x.pre)}</td><td>${esc(st?st.name:"—")}</td><td>${st?"Identifié":"Non identifié — notes non remplies"}</td></tr>`}).join("")}</tbody></table></div><p class="muted">Les élèves non identifiés restent sans notes. L’export final est activé lorsque toutes les feuilles exploitables ont été associées à une matière. Les feuilles dont les colonnes requises sont absentes sont signalées et exclues.</p>`;
-  for(const el of document.querySelectorAll(".emSheetSubject"))el.value=emSheetMappings[el.dataset.sheet]||"";
-  rebuildEmTemplateRows();
- }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};document.getElementById("emPreview").innerHTML=`<div class="notice">Lecture impossible : ${esc(e.message||e)}</div>`;}
+  emTemplateMatricules=[...updates.values()];emTemplateLearners=learnerRows;emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
+  emCurrentSheet=emSheetSourceMeta.find(x=>!x.missing.length)?.name||"";
+  const matched=new Set(learnerRows.filter(x=>x.studentId).map(x=>String(x.studentId))).size;
+  document.getElementById("emPreview").innerHTML='<div class="cards">'+stat("Élèves identifiés",matched)+stat("Numéros à attribuer",emTemplateMatricules.length)+stat("Feuilles exploitables",emSheetSourceMeta.filter(x=>!x.missing.length).length)+'</div><div class="card" style="margin:12px 0"><p>Les numéros EducMaster identifiés seront enregistrés dans les dossiers des élèves. Les numéros déjà présents et les correspondances ambiguës seront protégés.</p><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>Enregistrer les numéros EducMaster identifiés dans la gestion</button></div>';
+  emRenderSelectedSheet();
+ }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};document.getElementById("emPreview").innerHTML='<div class="notice">Lecture impossible : '+esc(e.message||e)+'</div>';}
 }
 async function emAssignIdentifiedNumbers(){
  if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connectez-vous à l’établissement avant d’attribuer les numéros.");
- const updates=emTemplateMatricules.slice();
- if(!updates.length)return alert("Aucun numéro EducMaster nouveau et fiable à attribuer.");
- if(!confirm("Attribuer automatiquement les "+updates.length+" numéro(s) EducMaster aux élèves identifiés sans numéro ? Les numéros déjà présents ne seront pas remplacés."))return;
+ const updates=emTemplateMatricules.slice();if(!updates.length)return alert("Aucun nouveau numéro fiable à attribuer.");
+ if(!confirm("Enregistrer "+updates.length+" numéro(s) EducMaster dans les dossiers des élèves identifiés ?"))return;
  for(const x of updates){
-  const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId).is("numero_educmaster",null);
-  if(error){notifyError("Attribution automatique interrompue",error);return;}
-  const st=db.students.find(y=>String(y.id)===String(x.id));if(st)st.educmasterId=x.mat;
+  const {data,error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId).or("numero_educmaster.is.null,numero_educmaster.eq.").select("id");
+  if(error){notifyError("Enregistrement des numéros EducMaster",error);return;}
+  if(!data?.length){const {data:check,error:checkError}=await supabaseClient.from("eleves").select("numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();if(checkError||emMat(check?.numero_educmaster)!==emMat(x.mat)){alert("Le numéro de l’élève "+x.id+" n’a pas été enregistré. Vérifiez les droits et la valeur déjà présente.");return;}}
  }
- emTemplateMatricules=[];await loadLiveData();showPage("edition-em-notes");
- alert(updates.length+" numéro(s) EducMaster attribué(s) aux élèves identifiés. Les numéros existants ont été préservés.");
+ emTemplateMatricules=[];await loadLiveData();emRenderSelectedSheet();alert(updates.length+" numéro(s) EducMaster enregistré(s) dans les dossiers des élèves.");
 }
 async function applyEducMasterImport(){
  if(!emPendingImport.length&&!emStudentUpdates.length)return alert("Aucune donnée prête à importer.");

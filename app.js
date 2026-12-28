@@ -1,4 +1,5 @@
 const KEY="lr_school_v1";
+let pages={};
 const SUPABASE_URL="https://bsmrwupcbhwoquwjdtvi.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_ipZHSXMiaI3KGr--HWVpew_b3PpP57H";
 const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
@@ -137,7 +138,7 @@ function exportCurrentPDF(){printCurrentPage();}
 
 function pageShell(title,sub,button,onclick,body){return `<div class="page"><div class="page-head"><div><h2>${title}</h2><p>${sub}</p></div>${button?`<button class="btn primary" onclick="${onclick}">${button}</button>`:""}</div>${body}</div>`}
 function stat(label,value){return `<div class="card"><div class="muted">${label}</div><div class="metric">${value}</div></div>`}
-const pages={
+pages={
  groups:()=>groupsPage(),
  edition:()=>classEditionPage(),
  dashboard:()=>currentProfile?.role==="parent"?parentPortalPage():`<div class="page"><div class="page-head"><div><h2>Bienvenue dans LA RÉFÉRENCE</h2><p>Centre de contrôle de votre établissement.</p></div></div><section class="accueil-hero" role="img" aria-label="Élèves filles et garçons et équipe pédagogique du Groupe Scolaire LA RÉFÉRENCE"><div class="accueil-hero-content"><div class="accueil-kicker">GROUPE SCOLAIRE</div><h1>LA RÉFÉRENCE</h1><h2>Discipline · Travail · Réussite</h2><p>Ensemble pour une éducation de qualité</p><div class="accueil-pills"><span>Excellence</span><span>Éducation</span><span>Avenir</span></div><div class="three-cs" aria-label="Les trois C"><div class="three-cs-title">LES 3C</div><div class="three-cs-words"><span>Communication</span><span>Concertation</span><span>Consensus</span></div></div></div><div class="accueil-hero-footer">Former aujourd’hui les leaders de demain</div></section>${liveMode?`<div class="notice">Connexion sécurisée active · ${esc(currentProfile?.role||"Utilisateur")} · données consultées depuis Supabase</div>`:`<div class="notice">Mode local de démonstration — aucune connexion à la base de données.</div>`}<div class="cards">${stat("Élèves",db.students.length)}${stat("Enseignants",db.teachers.length)}${stat("Classes",db.classes.length)}${stat("Paiements",db.payments.length)}</div><div class="dashboard-grid"><div class="card"><h3>Fonctionnalités</h3><p>Gérez les élèves, enseignants, classes, notes, paiements, présences, parents et rapports depuis cette interface.</p><div class="notice">Les données affichées proviennent de Supabase et sont filtrées selon l’établissement sélectionné.</div></div><div class="card"><h3>État</h3><p>🟢 Interface opérationnelle</p><p>🔐 Session sécurisée Supabase</p><p>📱 Compatible téléphone</p></div></div><div class="footer-note">LA RÉFÉRENCE — Gestion scolaire</div></div>`,

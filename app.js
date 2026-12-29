@@ -1438,9 +1438,18 @@ function emFindSubject(name){
  return candidates.length===1?candidates[0]:null;
 }
 function emFindGradeNote(studentId,subjectId,period,yearId,kind){
- const aliases={inter:["Moyenne d’interrogation","Moyenne interrogation","Moy. interro","Interrogation"],d1:["Premier devoir","Devoir 1","1er devoir"],d2:["Deuxième devoir","Deuxieme devoir","Devoir 2","2e devoir","Troisième devoir","Troisieme devoir","Devoir 3","3e devoir"]};
- const names=aliases[kind]||[kind];const found=db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&g.period===period&&String(g.yearId||"")===String(yearId||"")&&names.some(n=>emNorm(g.type)===emNorm(n)));
+ const aliases={inter:["Moyenne d’interrogation","Moyenne interrogation","Moy. interro","Interrogation"],d1:["Premier devoir","Devoir 1","1er devoir"],d2:["Deuxième devoir","Deuxieme devoir","Devoir 2","2e devoir"]};
+ const names=aliases[kind]||[kind];
+ const found=db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&String(g.period||"")===String(period||"")&&String(g.yearId||"")===String(yearId||"")&&names.some(n=>emNorm(g.type)===emNorm(n)));
  return found?.note;
+}
+function emWriteCell(ws,row,col,value,isNumber=false){
+ if(!ws||!Number.isInteger(col)||col<0)return;
+ const address=XLSX.utils.encode_cell({r:row,c:col}),cell=ws[address]||{};
+ if(value===null||value===undefined||value===""){cell.t="s";cell.v="";}
+ else if(isNumber){cell.t="n";cell.v=Number(value);}
+ else{cell.t="s";cell.v=String(value);}
+ ws[address]=cell;
 }
 let emSheetSourceMeta=[];
 let emSheetMappings={};
@@ -1483,20 +1492,25 @@ async function emAutomateCurrentSubject(){
  if(!sh||!subjectId)return alert("Choisissez d’abord la matière correspondante.");
  if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connexion à l’établissement requise.");
  const matter=liveSubjects.find(x=>String(x.id)===String(subjectId));if(!matter)return alert("Matière introuvable.");
- const period=emTemplateMeta.period,year=emTemplateMeta.yearId,types=[["inter","Moyenne d’interrogation",sh.cols[3]],["d1","Premier devoir",sh.cols[4]],["d2","Deuxième devoir",sh.cols[5]]],payload=[];
+ const period=emTemplateMeta.period,year=emTemplateMeta.yearId,ws=emTemplateWorkbook?.Sheets?.[sh.name];
+ if(!ws)return alert("Feuille Excel introuvable dans le classeur importé.");
+ let filled=0,empty=0,identified=0;
  for(const learner of sh.learners){
   if(!learner.studentId)continue;
-  for(const [kind,type,col] of types){
-   const raw=emTemplateWorkbook.Sheets[sh.name]&&XLSX.utils.sheet_to_json(emTemplateWorkbook.Sheets[sh.name],{header:1,defval:null})[learner.row]?.[col];
-   const note=emNumber(raw);if(note===null)continue;
-   const exists=db.grades.some(g=>String(g.studentId)===String(learner.studentId)&&String(g.matterId)===String(matter.id)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type));
-   if(!exists)payload.push({eleve_id:Number(learner.studentId),matiere_id:Number(matter.id),note,type_evaluation:type,periode:period,etablissement_id:activeSiteId,annee_scolaire_id:year?Number(year):null,coefficient_applique:Number(matter.coefficient)||1,observation:"Import EducMaster — "+sh.name});
+  const st=db.students.find(x=>String(x.id)===String(learner.studentId));if(!st)continue;
+  identified++;
+  emWriteCell(ws,learner.row,sh.cols[0],st.educmasterId||learner.mat||"",false);
+  emWriteCell(ws,learner.row,sh.cols[1],st.lastName||st.name||learner.nom||"",false);
+  emWriteCell(ws,learner.row,sh.cols[2],st.firstName||learner.pre||"",false);
+  for(const [kind,col] of [["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]]){
+   const note=emFindGradeNote(learner.studentId,matter.id,period,year,kind);
+   if(note!==undefined&&note!==null&&note!==""){emWriteCell(ws,learner.row,col,note,true);filled++;}
+   else{emWriteCell(ws,learner.row,col,"",false);empty++;}
   }
  }
- if(!confirm("Enregistrer "+payload.length+" note(s) de "+matter.nom+" dans LA RÉFÉRENCE ? Les cases vides et notes déjà enregistrées seront ignorées."))return;
- for(let i=0;i<payload.length;i+=100){const {error}=await supabaseClient.from("notes").insert(payload.slice(i,i+100));if(error){notifyError("Automatisation des notes interrompue",error);return;}}
- await loadLiveData();emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();
- alert(matter.nom+" : "+payload.length+" note(s) enregistrée(s). Vous pouvez choisir la matière suivante.");
+ if(!confirm("Insérer dans la feuille « "+sh.name+" » les notes déjà enregistrées dans LA RÉFÉRENCE pour "+matter.nom+" ? "+filled+" note(s) trouvée(s), "+empty+" case(s) laissée(s) vide(s). Aucune note ne sera créée ou modifiée dans la gestion."))return;
+ emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();
+ alert(matter.nom+" : "+filled+" note(s) insérée(s) dans le fichier EDUCMASTER, "+empty+" case(s) laissée(s) vide(s). Les notes de LA RÉFÉRENCE n’ont pas été modifiées. Passez à la matière suivante.");
 }
 async function updateEmSheetSubject(select){emSetCurrentSubject(select.value);}
 async function previewEducMasterImport(){
@@ -1527,15 +1541,18 @@ async function previewEducMasterImport(){
  }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};document.getElementById("emPreview").innerHTML='<div class="notice">Lecture impossible : '+esc(e.message||e)+'</div>';}
 }
 async function emAssignIdentifiedNumbers(){
- if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connectez-vous à l’établissement avant d’attribuer les numéros.");
+ if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connectez-vous à l’établissement avant la synchronisation.");
  const updates=emTemplateMatricules.slice();if(!updates.length)return alert("Aucun nouveau numéro fiable à attribuer.");
- if(!confirm("Enregistrer "+updates.length+" numéro(s) EducMaster dans les dossiers des élèves identifiés ?"))return;
+ let saved=0,conflicts=0;
  for(const x of updates){
   const {data,error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId).or("numero_educmaster.is.null,numero_educmaster.eq.").select("id");
-  if(error){notifyError("Enregistrement des numéros EducMaster",error);return;}
-  if(!data?.length){const {data:check,error:checkError}=await supabaseClient.from("eleves").select("numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();if(checkError||emMat(check?.numero_educmaster)!==emMat(x.mat)){alert("Le numéro de l’élève "+x.id+" n’a pas été enregistré. Vérifiez les droits et la valeur déjà présente.");return;}}
+  if(error){notifyError("Synchronisation des numéros EDUCMASTER",error);return;}
+  if(data?.length){saved++;continue;}
+  const {data:check,error:checkError}=await supabaseClient.from("eleves").select("numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();
+  if(checkError||emMat(check?.numero_educmaster)!==emMat(x.mat)){conflicts++;}
  }
- emTemplateMatricules=[];await loadLiveData();emRenderSelectedSheet();alert(updates.length+" numéro(s) EducMaster enregistré(s) dans les dossiers des élèves.");
+ await loadLiveData();emTemplateMatricules=[];emRenderSelectedSheet();
+ alert(saved+" numéro(s) EDUCMASTER enregistré(s). "+conflicts+" conflit(s) laissé(s) sans modification.");
 }
 async function applyEducMasterImport(){
  if(!emPendingImport.length&&!emStudentUpdates.length)return alert("Aucune donnée prête à importer.");
@@ -1550,8 +1567,7 @@ async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelec
 async function exportEducMasterTemplate(){
  if(!emTemplateWorkbook||!emTemplateMeta)return alert("Chargez d’abord le modèle officiel EducMaster.");
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");
- if(emTemplateMatricules.length&&!confirm("Attribuer "+emTemplateMatricules.length+" numéro(s) EducMaster aux élèves reconnus, puis remplir le modèle avec les notes de LA RÉFÉRENCE ?"))return;
- for(const x of emTemplateMatricules){const {error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId);if(error){notifyError("Attribution du numéro EducMaster",error);return;}const st=db.students.find(y=>String(y.id)===String(x.id));if(st)st.educmasterId=x.mat;}
+ if(emTemplateMatricules.length)return alert("Synchronisez d’abord les numéros EDUCMASTER identifiés avec le bouton de synchronisation. L’export ne modifie plus les dossiers élèves.");
  const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId;
  const find=(studentId,subjectId,type)=>db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type));
  let filled=0,empty=0;
@@ -1559,7 +1575,7 @@ async function exportEducMasterTemplate(){
   if(!emSelectedSheets.includes(x.sheet))continue;
   const ws=wb.Sheets[x.sheet];if(!ws)continue;const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
   const put=(r,c,v)=>{if(c>=0&&c!==undefined){ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};}};
-  put(x.row,x.cols.mat,st.educmasterId||x.matricule||"");put(x.row,x.cols.nom,st.lastName||st.name||"");put(x.row,x.cols.pre,st.firstName||"");
+  put(x.row,x.cols[0],st.educmasterId||x.matricule||"");put(x.row,x.cols[1],st.lastName||st.name||"");put(x.row,x.cols[2],st.firstName||"");
   const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:col})]={t:"n",v:Number(note)};filled++;}else empty++;};
   if(x.level==="college"){putNote(x.cols.inter,"inter");putNote(x.cols.d1,"d1");putNote(x.cols.d2,"d2");}
   else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}

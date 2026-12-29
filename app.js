@@ -1553,6 +1553,7 @@ async function emAssignIdentifiedNumbers(){
   if(checkError||emMat(check?.numero_educmaster)!==emMat(x.mat)){conflicts++;}
  }
  await loadLiveData();emTemplateMatricules=[];emRenderSelectedSheet();
+ const syncButton=document.querySelector('#emPreview button[onclick="emAssignIdentifiedNumbers()"]');if(syncButton){syncButton.disabled=true;syncButton.textContent="Numéros EDUCMASTER synchronisés dans la gestion";}
  alert(saved+" numéro(s) EDUCMASTER enregistré(s). "+conflicts+" conflit(s) laissé(s) sans modification.");
 }
 async function applyEducMasterImport(){

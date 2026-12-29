@@ -1496,22 +1496,25 @@ async function emAutomateCurrentSubject(){
  if(!ws)return alert("Feuille Excel introuvable dans le classeur importé.");
  const rows=[];
  for(const learner of sh.learners){
-  if(!learner.studentId)continue;
-  const st=db.students.find(x=>String(x.id)===String(learner.studentId));if(!st)continue;
-  const notes=[["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]].map(([kind,col])=>({kind,col,note:emFindGradeNote(learner.studentId,matter.id,period,year,kind)}));
+  const st=learner.studentId?db.students.find(x=>String(x.id)===String(learner.studentId)):null;
+  const notes=st?[["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]].map(([kind,col])=>({kind,col,note:emFindGradeNote(learner.studentId,matter.id,period,year,kind)})):[];
   rows.push({learner,st,notes});
  }
  const filled=rows.reduce((n,x)=>n+x.notes.filter(v=>v.note!==undefined&&v.note!==null&&v.note!=="").length,0);
- const empty=rows.reduce((n,x)=>n+x.notes.filter(v=>v.note===undefined||v.note===null||v.note==="").length,0);
- if(!confirm("Insérer dans la feuille « "+sh.name+" » les notes déjà enregistrées dans LA RÉFÉRENCE pour "+matter.nom+" ? "+filled+" note(s) trouvée(s), "+empty+" case(s) laissée(s) vide(s). Aucune note ne sera créée ou modifiée dans la gestion."))return;
+ const empty=rows.reduce((n,x)=>n+3-x.notes.filter(v=>v.note!==undefined&&v.note!==null&&v.note!=="").length,0);
+ const cleared=rows.length*3-filled;
+ if(!confirm("Remplacer toutes les anciennes notes de la feuille « "+sh.name+" » par les notes de LA RÉFÉRENCE pour "+matter.nom+" ? "+filled+" note(s) de LA RÉFÉRENCE seront insérées. "+cleared+" ancienne(s) valeur(s) seront effacées ou laissées vides. Les notes de la gestion ne seront pas modifiées."))return;
  for(const x of rows){
-  emWriteCell(ws,x.learner.row,sh.cols[0],x.st.educmasterId||x.learner.mat||"",false);
-  emWriteCell(ws,x.learner.row,sh.cols[1],x.st.lastName||x.st.name||x.learner.nom||"",false);
-  emWriteCell(ws,x.learner.row,sh.cols[2],x.st.firstName||x.learner.pre||"",false);
-  for(const v of x.notes)emWriteCell(ws,x.learner.row,v.col,v.note,true);
+  if(x.st){
+   emWriteCell(ws,x.learner.row,sh.cols[0],x.st.educmasterId||x.learner.mat||"",false);
+   emWriteCell(ws,x.learner.row,sh.cols[1],x.st.lastName||x.st.name||x.learner.nom||"",false);
+   emWriteCell(ws,x.learner.row,sh.cols[2],x.st.firstName||x.learner.pre||"",false);
+  }
+  for(const col of sh.cols.slice(3,6))emWriteCell(ws,x.learner.row,col,"",false);
+  for(const v of x.notes)if(v.note!==undefined&&v.note!==null&&v.note!=="")emWriteCell(ws,x.learner.row,v.col,v.note,true);
  }
  emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();
- alert(matter.nom+" : "+filled+" note(s) insérée(s) dans le fichier EDUCMASTER, "+empty+" case(s) laissée(s) vide(s). Les notes de LA RÉFÉRENCE n’ont pas été modifiées. Passez à la matière suivante.");
+ alert(matter.nom+" : "+filled+" note(s) de LA RÉFÉRENCE insérée(s). Les anciennes notes du modèle ont été effacées. "+empty+" case(s) restent vides. Passez à la matière suivante.");
 }
 async function updateEmSheetSubject(select){emSetCurrentSubject(select.value);}
 async function previewEducMasterImport(){

@@ -1538,6 +1538,7 @@ async function previewEducMasterImport(){
   const matched=new Set(learnerRows.filter(x=>x.studentId).map(x=>String(x.studentId))).size;
   document.getElementById("emPreview").innerHTML='<div class="cards">'+stat("Élèves identifiés",matched)+stat("Numéros à attribuer",emTemplateMatricules.length)+stat("Feuilles exploitables",emSheetSourceMeta.filter(x=>!x.missing.length).length)+'</div><div class="card" style="margin:12px 0"><p>Les numéros EducMaster identifiés seront enregistrés dans les dossiers des élèves. Les numéros déjà présents et les correspondances ambiguës seront protégés.</p><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>Enregistrer les numéros EducMaster identifiés dans la gestion</button></div>';
   emRenderSelectedSheet();
+  if(emTemplateMatricules.length)await emAssignIdentifiedNumbers();
  }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};document.getElementById("emPreview").innerHTML='<div class="notice">Lecture impossible : '+esc(e.message||e)+'</div>';}
 }
 async function emAssignIdentifiedNumbers(){

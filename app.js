@@ -1489,32 +1489,22 @@ function emSetCurrentSubject(id){const sh=emSheetSourceMeta.find(x=>x.name===emC
 function emGoNextSheet(){const usable=emSheetSourceMeta.filter(x=>!x.missing.length),i=usable.findIndex(x=>x.name===emCurrentSheet);if(i<0||i>=usable.length-1)return alert("Vous êtes à la dernière matière exploitable.");emCurrentSheet=usable[i+1].name;emRenderSelectedSheet();}
 async function emAutomateCurrentSubject(){
  const sh=emSheetSourceMeta.find(x=>x.name===emCurrentSheet),subjectId=emSheetMappings[emCurrentSheet];
- if(!sh||!subjectId)return alert("Choisissez d’abord la matière correspondante.");
+ if(!sh||!subjectId)return alert("Choisissez la matière correspondante.");
  if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connexion à l’établissement requise.");
  const matter=liveSubjects.find(x=>String(x.id)===String(subjectId));if(!matter)return alert("Matière introuvable.");
- const period=emTemplateMeta.period,year=emTemplateMeta.yearId,ws=emTemplateWorkbook?.Sheets?.[sh.name];
- if(!ws)return alert("Feuille Excel introuvable dans le classeur importé.");
- const rows=[];
- for(const learner of sh.learners){
-  const st=learner.studentId?db.students.find(x=>String(x.id)===String(learner.studentId)):null;
-  const notes=st?[["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]].map(([kind,col])=>({kind,col,note:emFindGradeNote(learner.studentId,matter.id,period,year,kind)})):[];
-  rows.push({learner,st,notes});
+ const ws=emTemplateWorkbook?.Sheets?.[sh.name],period=emTemplateMeta.period,year=emTemplateMeta.yearId;if(!ws)return alert("Feuille Excel introuvable.");
+ const rows=sh.learners.map(learner=>{const st=learner.studentId?db.students.find(x=>String(x.id)===String(learner.studentId)):null;let notes=[];
+  if(st&&sh.isConduite){const vals=["Moyenne d’interrogation","Premier devoir","Deuxième devoir"].map(t=>emFindGradeNote(st.id,matter.id,period,year,t));const present=vals.filter(v=>v!==undefined&&v!==null&&v!=="").map(Number);notes=[present.length===3?present.reduce((a,v)=>a+v,0)/3:null];}
+  else if(st)notes=[["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]].map(([kind,col])=>({kind,col,note:emFindGradeNote(st.id,matter.id,period,year,kind)}));
+  return {learner,st,notes};});
+ const filled=rows.reduce((n,x)=>n+(sh.isConduite?(x.notes[0]!==null?1:0):x.notes.filter(v=>v.note!==undefined&&v.note!==null&&v.note!=="").length),0);
+ const empty=rows.length*(sh.isConduite?1:3)-filled;
+ if(!confirm("Remplacer les anciennes notes de « "+sh.name+" » par les notes de LA RÉFÉRENCE ? "+filled+" note(s) seront insérées, "+empty+" case(s) resteront vides."))return;
+ for(const x of rows){if(x.st){emWriteCell(ws,x.learner.row,sh.cols[0],x.st.educmasterId||x.learner.mat||"",false);emWriteCell(ws,x.learner.row,sh.cols[1],x.st.lastName||x.st.name||x.learner.nom||"",false);emWriteCell(ws,x.learner.row,sh.cols[2],x.st.firstName||x.learner.pre||"",false);}
+  if(sh.isConduite){emWriteCell(ws,x.learner.row,sh.cols[3],x.notes[0]===null?"":x.notes[0],x.notes[0]!==null);}
+  else for(const v of x.notes)emWriteCell(ws,x.learner.row,v.col,v.note??"",v.note!==undefined&&v.note!==null&&v.note!=="");
  }
- const filled=rows.reduce((n,x)=>n+x.notes.filter(v=>v.note!==undefined&&v.note!==null&&v.note!=="").length,0);
- const empty=rows.reduce((n,x)=>n+3-x.notes.filter(v=>v.note!==undefined&&v.note!==null&&v.note!=="").length,0);
- const cleared=rows.length*3-filled;
- if(!confirm("Remplacer toutes les anciennes notes de la feuille « "+sh.name+" » par les notes de LA RÉFÉRENCE pour "+matter.nom+" ? "+filled+" note(s) de LA RÉFÉRENCE seront insérées. "+cleared+" ancienne(s) valeur(s) seront effacées ou laissées vides. Les notes de la gestion ne seront pas modifiées."))return;
- for(const x of rows){
-  if(x.st){
-   emWriteCell(ws,x.learner.row,sh.cols[0],x.st.educmasterId||x.learner.mat||"",false);
-   emWriteCell(ws,x.learner.row,sh.cols[1],x.st.lastName||x.st.name||x.learner.nom||"",false);
-   emWriteCell(ws,x.learner.row,sh.cols[2],x.st.firstName||x.learner.pre||"",false);
-  }
-  for(const col of sh.cols.slice(3,6))emWriteCell(ws,x.learner.row,col,"",false);
-  for(const v of x.notes)if(v.note!==undefined&&v.note!==null&&v.note!=="")emWriteCell(ws,x.learner.row,v.col,v.note,true);
- }
- emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();
- alert(matter.nom+" : "+filled+" note(s) de LA RÉFÉRENCE insérée(s). Les anciennes notes du modèle ont été effacées. "+empty+" case(s) restent vides. Passez à la matière suivante.");
+ emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();alert(matter.nom+" : "+filled+" note(s) insérée(s), "+empty+" case(s) vide(s).");
 }
 async function updateEmSheetSubject(select){emSetCurrentSubject(select.value);}
 async function previewEducMasterImport(){
@@ -1533,7 +1523,7 @@ async function previewEducMasterImport(){
   for(const sn of wb.SheetNames){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length||level!=="college")continue;
    const h=(data[0]||[]).map(emNorm),ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")),nom:h.findIndex(x=>x==="nom"||x==="nomdeleve"),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x==="prenomsdeleve"),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
-   const cols=[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2],missing=[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]].filter(x=>x[1]<0).map(x=>x[0]),learners=[];
+   const isConduite=emNorm(sn).includes("conduite"),single=h.findIndex(x=>x==="moy"||x.includes("moyenne")||x==="note"),cols=isConduite?[ix.mat,ix.nom,ix.pre,single]:[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2],missing=(isConduite?[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy.",single]]:[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]]).filter(x=>x[1]<0).map(x=>x[0]),learners=[];
    if(!missing.length){
     for(let r=1;r<data.length;r++){
      const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;
@@ -1545,15 +1535,15 @@ async function previewEducMasterImport(){
     for(let r=1;r<data.length;r++){
      const line=data[r],hasLearner=String(line[ix.mat]??"").trim()||String(line[ix.nom]??"").trim()||String(line[ix.pre]??"").trim();
      if(!hasLearner)continue;
-     [ix.inter,ix.d1,ix.d2].forEach(col=>emWriteCell(ws,r,col,"",false));
+     (isConduite?[single]:[ix.inter,ix.d1,ix.d2]).forEach(col=>emWriteCell(ws,r,col,"",false));
     }
    }
-   emSheetSourceMeta.push({name:sn,cols,missing,learners,gradeColumns:missing.length?[]:[ix.inter,ix.d1,ix.d2]});
+   emSheetSourceMeta.push({name:sn,cols,missing,learners,isConduite,gradeColumns:missing.length?[]:(isConduite?[single]:[ix.inter,ix.d1,ix.d2])});
   }
   emTemplateMatricules=[...updates.values()].filter(x=>x.mat&&!x.conflict);emTemplateLearners=learnerRows;emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
   emCurrentSheet=emSheetSourceMeta.find(x=>!x.missing.length)?.name||"";
   const matched=new Set(learnerRows.filter(x=>x.studentId).map(x=>String(x.studentId))).size;
-  document.getElementById("emPreview").innerHTML='<div class="cards">'+stat("Élèves identifiés",matched)+stat("Numéros à attribuer",emTemplateMatricules.length)+stat("Feuilles exploitables",emSheetSourceMeta.filter(x=>!x.missing.length).length)+'</div><div class="card" style="margin:12px 0"><p>Le fichier importé sert de modèle. Les anciennes notes des colonnes Moy. interro, Devoir 1 et Devoir 2 sont effacées dans la copie de travail dès l’importation. Les matricules, noms, prénoms, en-têtes, feuilles et mise en forme sont conservés. Seules les notes enregistrées dans LA RÉFÉRENCE seront ensuite insérées. La feuille Conduite, qui n’a pas ces trois colonnes de matière, est conservée sans modification.</p><p>Les numéros EducMaster identifiés seront enregistrés dans les dossiers des élèves. Les numéros déjà présents et les correspondances ambiguës seront protégés.</p><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>Enregistrer les numéros EducMaster identifiés dans la gestion</button></div>';
+  document.getElementById("emPreview").innerHTML='<div class="cards">'+stat("Élèves identifiés",matched)+stat("Numéros à attribuer",emTemplateMatricules.length)+stat("Feuilles exploitables",emSheetSourceMeta.filter(x=>!x.missing.length).length)+'</div><div class="card" style="margin:12px 0"><p>Le fichier importé sert de modèle. Les anciennes notes des colonnes Moy. interro, Devoir 1 et Devoir 2 sont effacées dans la copie de travail dès l’importation. Les matricules, noms, prénoms, en-têtes, feuilles et mise en forme sont conservés. Seules les notes enregistrées dans LA RÉFÉRENCE seront ensuite insérées. La feuille Conduite est également traitée : son ancienne note unique est effacée à l’importation, puis remplacée par la moyenne trimestrielle de l’élève calculée à partir de ses trois notes enregistrées dans LA RÉFÉRENCE.</p><p>Les numéros EducMaster identifiés seront enregistrés dans les dossiers des élèves. Les numéros déjà présents et les correspondances ambiguës seront protégés.</p><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>Enregistrer les numéros EducMaster identifiés dans la gestion</button></div>';
   emRenderSelectedSheet();
   if(emTemplateMatricules.length)await emAssignIdentifiedNumbers();
  }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};document.getElementById("emPreview").innerHTML='<div class="notice">Lecture impossible : '+esc(e.message||e)+'</div>';}

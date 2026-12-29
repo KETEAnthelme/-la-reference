@@ -1465,7 +1465,7 @@ function rebuildEmTemplateRows(){
  emSelectedSheets=emSheetSourceMeta.filter(x=>emSheetMappings[x.name]&&emProcessedSheets.has(x.name)).map(x=>x.name);
  const usable=emSheetSourceMeta.filter(x=>!x.missing.length);
  const allReady=usable.length>0&&usable.every(x=>!!emSheetMappings[x.name]&&emProcessedSheets.has(x.name));
- const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateRows.length||!allReady;
+ const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateWorkbook||!allReady;
  const count=document.getElementById("emMappedCount");if(count)count.textContent=emSelectedSheets.length+" matière(s) automatisée(s) sur "+usable.length+".";
 }
 function emRenderSelectedSheet(){
@@ -1479,7 +1479,7 @@ function emRenderSelectedSheet(){
  '<label>2. Matière dans LA RÉFÉRENCE<select id="emCurrentSubject" onchange="emSetCurrentSubject(this.value)">'+options+'</select></label></div>'+
  '<p class="notice">'+(sh.missing.length?"Colonnes manquantes : "+esc(sh.missing.join(", ")):(emProcessedSheets.has(sh.name)?"Cette matière a déjà été automatisée. Vous pouvez la revoir.":"Vérifiez la matière, puis automatisez les notes de cette feuille."))+'</p>'+
  '<div class="table-wrap"><table class="table"><thead><tr><th>Nom</th><th>Prénoms</th><th>Numéro EducMaster</th><th>Élève LA RÉFÉRENCE</th><th>Identification</th></tr></thead><tbody>'+stRows+'</tbody></table></div>'+
- '<div class="button-row"><button class="btn primary" type="button" onclick="emAutomateCurrentSubject()" '+(sh.missing.length?"disabled":"")+'>'+(emProcessedSheets.has(sh.name)?"Réautomatiser cette matière":"Automatiser les notes de cette matière")+'</button><button class="btn light" type="button" onclick="emGoNextSheet()">Matière suivante</button><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>'+(emTemplateMatricules.length?"Synchroniser les numéros EDUCMASTER":"Numéros EDUCMASTER synchronisés")+'</button></div>'+
+ '<div class="button-row"><button class="btn primary" type="button" onclick="emAutomateCurrentSubject()" '+(sh.missing.length?"disabled":"")+'>'+(emProcessedSheets.has(sh.name)?"Réautomatiser cette matière":"Automatiser les notes de cette matière")+'</button><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>'+(emTemplateMatricules.length?"Synchroniser les numéros EDUCMASTER":"Numéros EDUCMASTER synchronisés")+'</button></div>'+
  '<div id="emMappedCount" class="notice"></div>';
  const sel=document.getElementById("emCurrentSubject");if(sel)sel.value=emSheetMappings[sh.name]||"";
  rebuildEmTemplateRows();
@@ -1586,23 +1586,43 @@ async function updateEmSelectedSheets(){emSelectedSheets=[...document.querySelec
 async function exportEducMasterTemplate(){
  if(!emTemplateWorkbook||!emTemplateMeta)return alert("Chargez d’abord le modèle officiel EducMaster.");
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");
- if(emTemplateMatricules.length)return alert("Synchronisez d’abord les numéros EDUCMASTER identifiés avec le bouton de synchronisation. L’export ne modifie plus les dossiers élèves.");
+ if(emTemplateMatricules.length)return alert("Synchronisez d’abord les numéros EDUCMASTER identifiés dans la gestion.");
  const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId;
- const find=(studentId,subjectId,type)=>db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&String(g.yearId||"")===String(year||"")&&g.period===period&&emNorm(g.type)===emNorm(type));
- let filled=0,empty=0;
- for(const x of emTemplateRows){
-  if(!emSelectedSheets.includes(x.sheet))continue;
-  const ws=wb.Sheets[x.sheet];if(!ws)continue;const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
-  const put=(r,c,v)=>{if(c>=0&&c!==undefined)emWriteCell(ws,r,c,v,false);};
-  put(x.row,x.cols[0],st.educmasterId||x.matricule||"");put(x.row,x.cols[1],st.lastName||st.name||"");put(x.row,x.cols[2],st.firstName||"");
-  const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){emWriteCell(ws,x.row,col,note,true);filled++;}else{emWriteCell(ws,x.row,col,"",false);empty++;}};
-  if(x.isConduite){const avg=subjectAverageFor(st.id,x.subjectId,period,year);emWriteCell(ws,x.row,x.cols[3],avg===null?"":avg,avg!==null);if(avg!==null)filled++;else empty++;}
-  else if(x.level==="college"){putNote(x.cols[3],"inter");putNote(x.cols[4],"d1");putNote(x.cols[5],"d2");}
-  else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
+ const usable=emSheetSourceMeta.filter(sh=>!sh.missing.length);
+ const notReady=usable.filter(sh=>!emSheetMappings[sh.name]||!emProcessedSheets.has(sh.name));
+ if(!usable.length)return alert("Aucune feuille EducMaster exploitable.");
+ if(notReady.length)return alert("Associez une matière et automatisez chaque feuille avant le téléchargement : "+notReady.map(x=>x.name).join(", "));
+ let filled=0,empty=0,matched=0;
+ for(const sh of usable){
+  const subjectId=emSheetMappings[sh.name],matter=liveSubjects.find(m=>String(m.id)===String(subjectId));
+  if(!matter)continue;
+  const ws=wb.Sheets[sh.name];if(!ws)continue;
+  for(const learner of sh.learners){
+   const st=learner.studentId?db.students.find(y=>String(y.id)===String(learner.studentId)):null;
+   if(!st){empty+=sh.isConduite?1:3;continue;}
+   matched++;
+   emWriteCell(ws,learner.row,sh.cols[0],st.educmasterId||learner.mat||"",false);
+   emWriteCell(ws,learner.row,sh.cols[1],st.lastName||st.name||learner.nom||"",false);
+   emWriteCell(ws,learner.row,sh.cols[2],st.firstName||learner.pre||"",false);
+   if(sh.isConduite){
+    const avg=subjectAverageFor(st.id,matter.id,period,year);
+    emWriteCell(ws,learner.row,sh.cols[3],avg===null?"":avg,avg!==null);
+    if(avg===null)empty++;else filled++;
+   }else{
+    const values=[["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]];
+    for(const [kind,col] of values){
+     const note=emFindGradeNote(st.id,matter.id,period,year,kind);
+     emWriteCell(ws,learner.row,col,note===undefined||note===null?"":note,note!==undefined&&note!==null&&note!=="");
+     if(note===undefined||note===null||note==="")empty++;else filled++;
+    }
+   }
+  }
  }
- const safe=emTemplateFileName.replace(/\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");
- XLSX.writeFile(wb,safe+"_REMPLI_AVEC_LA_REFERENCE.xlsx");
- alert("Modèle EducMaster téléchargé : "+filled+" notes renseignées, "+empty+" cases sans note trouvée pour la période et l’année choisies.");
+ const safe=(emTemplateFileName||"Modele_EducMaster.xlsx").replace(/\\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");
+ try{
+  XLSX.writeFile(wb,safe+"_REMPLI_AVEC_LA_REFERENCE.xlsx",{bookType:"xlsx",cellStyles:true});
+  alert("Fichier Excel EducMaster téléchargé. "+filled+" note(s) insérée(s), "+empty+" case(s) laissée(s) vide(s), "+matched+" élève(s) identifié(s).");
+ }catch(e){console.error(e);alert("Le téléchargement Excel a échoué : "+(e?.message||e));}
 }
 function exportEducMasterWorkbook(){
  if(!window.XLSX)return alert("Le module Excel n’est pas chargé.");const level=val("emLevel"),classId=Number(val("emClass")),period=val("emPeriod"),cls=db.classes.find(c=>Number(c.id)===classId);if(!cls)return alert("Choisissez une classe.");

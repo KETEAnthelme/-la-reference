@@ -1464,8 +1464,8 @@ function rebuildEmTemplateRows(){
  }
  emSelectedSheets=emSheetSourceMeta.filter(x=>emSheetMappings[x.name]&&emProcessedSheets.has(x.name)).map(x=>x.name);
  const usable=emSheetSourceMeta.filter(x=>!x.missing.length);
- const allReady=usable.length>0&&usable.every(x=>!!emSheetMappings[x.name]&&emProcessedSheets.has(x.name));
- const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateWorkbook||!allReady;
+ const readySheets=usable.filter(x=>!!emSheetMappings[x.name]&&emProcessedSheets.has(x.name));
+ const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateWorkbook||readySheets.length===0;
  const count=document.getElementById("emMappedCount");if(count)count.textContent=emSelectedSheets.length+" matière(s) automatisée(s) sur "+usable.length+".";
 }
 function emRenderSelectedSheet(){
@@ -1560,18 +1560,27 @@ async function previewEducMasterImport(){
 }
 async function emAssignIdentifiedNumbers(){
  if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connectez-vous à l’établissement avant la synchronisation.");
- const updates=emTemplateMatricules.slice();if(!updates.length)return alert("Aucun nouveau numéro fiable à attribuer.");
- let saved=0,conflicts=0;
+ const updates=emTemplateMatricules.slice();
+ if(!updates.length)return alert("Aucun nouveau numéro fiable à attribuer. Vérifiez les élèves identifiés et les numéros déjà présents.");
+ let saved=0,already=0,conflicts=0,failed=0;
  for(const x of updates){
-  const {data,error}=await supabaseClient.from("eleves").update({numero_educmaster:x.mat}).eq("id",x.id).eq("etablissement_id",activeSiteId).or("numero_educmaster.is.null,numero_educmaster.eq.").select("id");
-  if(error){notifyError("Synchronisation des numéros EDUCMASTER",error);return;}
-  if(data?.length){saved++;continue;}
-  const {data:check,error:checkError}=await supabaseClient.from("eleves").select("numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();
-  if(checkError||emMat(check?.numero_educmaster)!==emMat(x.mat)){conflicts++;}
+  try{
+   const {data:current,error:readError}=await supabaseClient.from("eleves").select("id,numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();
+   if(readError||!current){failed++;continue;}
+   const existing=emMat(current.numero_educmaster),incoming=emMat(x.mat);
+   if(existing===incoming){already++;continue;}
+   if(existing){conflicts++;continue;}
+   const {data:written,error:writeError}=await supabaseClient.from("eleves").update({numero_educmaster:incoming}).eq("id",x.id).eq("etablissement_id",activeSiteId).is("numero_educmaster",null).select("id,numero_educmaster").maybeSingle();
+   if(writeError){failed++;continue;}
+   if(written&&emMat(written.numero_educmaster)===incoming){saved++;continue;}
+   const {data:verify,error:verifyError}=await supabaseClient.from("eleves").select("numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();
+   if(!verifyError&&emMat(verify?.numero_educmaster)===incoming)already++;else conflicts++;
+  }catch(e){failed++;}
  }
- await loadLiveData();emTemplateMatricules=[];emRenderSelectedSheet();
- const syncButton=document.querySelector('#emPreview button[onclick="emAssignIdentifiedNumbers()"]');if(syncButton){syncButton.disabled=true;syncButton.textContent="Numéros EDUCMASTER synchronisés dans la gestion";}
- alert(saved+" numéro(s) EDUCMASTER enregistré(s). "+conflicts+" conflit(s) laissé(s) sans modification.");
+ await loadLiveData();
+ emTemplateMatricules=updates.filter(x=>!db.students.some(st=>String(st.id)===String(x.id)&&emMat(st.educmasterId)===emMat(x.mat)));
+ emRenderSelectedSheet();
+ alert("Synchronisation terminée : "+saved+" numéro(s) enregistré(s), "+already+" déjà correct(s), "+conflicts+" conflit(s) protégés, "+failed+" erreur(s). Les numéros enregistrés apparaissent dans Enfants / Identité.");
 }
 async function applyEducMasterImport(){
  if(!emPendingImport.length&&!emStudentUpdates.length)return alert("Aucune donnée prête à importer.");
@@ -1589,11 +1598,11 @@ async function exportEducMasterTemplate(){
  if(emTemplateMatricules.length)return alert("Synchronisez d’abord les numéros EDUCMASTER identifiés dans la gestion.");
  const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId;
  const usable=emSheetSourceMeta.filter(sh=>!sh.missing.length);
- const notReady=usable.filter(sh=>!emSheetMappings[sh.name]||!emProcessedSheets.has(sh.name));
+ const selected=usable.filter(sh=>!!emSheetMappings[sh.name]&&emProcessedSheets.has(sh.name));
  if(!usable.length)return alert("Aucune feuille EducMaster exploitable.");
- if(notReady.length)return alert("Associez une matière et automatisez chaque feuille avant le téléchargement : "+notReady.map(x=>x.name).join(", "));
+ if(!selected.length)return alert("Associez une matière puis automatisez au moins une feuille avant le téléchargement.");
  let filled=0,empty=0,matched=0;
- for(const sh of usable){
+ for(const sh of selected){
   const subjectId=emSheetMappings[sh.name],matter=liveSubjects.find(m=>String(m.id)===String(subjectId));
   if(!matter)continue;
   const ws=wb.Sheets[sh.name];if(!ws)continue;

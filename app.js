@@ -1494,7 +1494,7 @@ async function emAutomateCurrentSubject(){
  const matter=liveSubjects.find(x=>String(x.id)===String(subjectId));if(!matter)return alert("Matière introuvable.");
  const ws=emTemplateWorkbook?.Sheets?.[sh.name],period=emTemplateMeta.period,year=emTemplateMeta.yearId;if(!ws)return alert("Feuille Excel introuvable.");
  const rows=sh.learners.map(learner=>{const st=learner.studentId?db.students.find(x=>String(x.id)===String(learner.studentId)):null;let notes=[];
-  if(st&&sh.isConduite){const vals=["Moyenne d’interrogation","Premier devoir","Deuxième devoir"].map(t=>emFindGradeNote(st.id,matter.id,period,year,t));const present=vals.filter(v=>v!==undefined&&v!==null&&v!=="").map(Number);notes=[present.length===3?present.reduce((a,v)=>a+v,0)/3:null];}
+  if(st&&sh.isConduite){notes=[subjectAverageFor(st.id,matter.id,period,year)];}
   else if(st)notes=[["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]].map(([kind,col])=>({kind,col,note:emFindGradeNote(st.id,matter.id,period,year,kind)}));
   return {learner,st,notes};});
  const filled=rows.reduce((n,x)=>n+(sh.isConduite?(x.notes[0]!==null?1:0):x.notes.filter(v=>v.note!==undefined&&v.note!==null&&v.note!=="").length),0);
@@ -1513,7 +1513,7 @@ async function previewEducMasterImport(){
  if(!liveMode||!activeSiteId)return alert("Connectez-vous à l’établissement.");
  const classId=val("emClass"),period=val("emPeriod"),level=val("emLevel");if(!classId)return alert("Choisissez une classe.");
  try{
-  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false,cellStyles:true,cellNF:true});
   emTemplateWorkbook=wb;emTemplateFileName=file.name;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};emProcessedSheets=new Set();
   const students=db.students.filter(x=>String(x.classId)===String(classId)&&String(x.establishment||activeSiteId)===String(activeSiteId));
   const key=(n,p)=>emIdentity(n)+"|"+emIdentity(p),byName=new Map(),byMat=new Map();
@@ -1522,17 +1522,18 @@ async function previewEducMasterImport(){
   const match=(mat,n,p)=>{const k=key(n,p),names=byName.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st}:{reason:"Matricule associé à un autre nom"};}if(ids.length>1)return {reason:"Matricule présent plusieurs fois"};if(names.length===1){const st=names[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {reason:"Numéro EducMaster différent de celui déjà enregistré"};return {student:st};}if(names.length>1)return {reason:"Plusieurs élèves ont la même identité"};return {reason:"Élève non retrouvé dans cette classe"};};
   for(const sn of wb.SheetNames){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length||level!=="college")continue;
-   const h=(data[0]||[]).map(emNorm),ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")),nom:h.findIndex(x=>x==="nom"||x==="nomdeleve"),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x==="prenomsdeleve"),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
-   const isConduite=emNorm(sn).includes("conduite"),single=h.findIndex(x=>x==="moy"||x.includes("moyenne")||x==="note"),cols=isConduite?[ix.mat,ix.nom,ix.pre,single]:[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2],missing=(isConduite?[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy.",single]]:[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]]).filter(x=>x[1]<0).map(x=>x[0]),learners=[];
+   const headerRow=data.slice(0,20).findIndex(row=>{const h=(row||[]).map(emNorm);return h.some(x=>x==="matricule"||x.includes("numeroeducmaster"))&&h.some(x=>x==="nom"||x.startsWith("nom"))&&h.some(x=>x==="prenom"||x==="prenoms"||x.startsWith("prenom"));});
+   const h=(data[headerRow>=0?headerRow:0]||[]).map(emNorm),ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")||x==="numero"),nom:h.findIndex(x=>x==="nom"||x.startsWith("nom")),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x.startsWith("prenom")),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
+   const isConduite=emNorm(sn).includes("conduite"),single=h.findIndex(x=>x==="moy"||x.includes("moyenne")||x==="note"),cols=isConduite?[ix.mat,ix.nom,ix.pre,single]:[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2],missing=(headerRow<0?[["En-tête",-1]]:(isConduite?[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy.",single]]:[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]])).filter(x=>x[1]<0).map(x=>x[0]),learners=[];
    if(!missing.length){
-    for(let r=1;r<data.length;r++){
+    for(let r=headerRow+1;r<data.length;r++){
      const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;
      const result=match(mat,nom,pre),st=result.student,item={sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""};
      learners.push(item);learnerRows.push(item);
      if(st&&mat&&!emMat(st.educmasterId)){const keyId=String(st.id),prior=updates.get(keyId);if(prior&&emMat(prior.mat)!==emMat(mat)){updates.delete(keyId);updates.set(keyId,{id:st.id,mat:"",conflict:true});}else if(!prior)updates.set(keyId,{id:st.id,mat});}
     }
     // Le classeur importé est une copie de travail : vider immédiatement les anciennes notes du modèle dans les trois colonnes prévues, sans toucher aux noms, matricules, en-têtes ni styles.
-    for(let r=1;r<data.length;r++){
+    for(let r=headerRow+1;r<data.length;r++){
      const line=data[r],hasLearner=String(line[ix.mat]??"").trim()||String(line[ix.nom]??"").trim()||String(line[ix.pre]??"").trim();
      if(!hasLearner)continue;
      (isConduite?[single]:[ix.inter,ix.d1,ix.d2]).forEach(col=>emWriteCell(ws,r,col,"",false));
@@ -1586,7 +1587,7 @@ async function exportEducMasterTemplate(){
   const put=(r,c,v)=>{if(c>=0&&c!==undefined)emWriteCell(ws,r,c,v,false);};
   put(x.row,x.cols[0],st.educmasterId||x.matricule||"");put(x.row,x.cols[1],st.lastName||st.name||"");put(x.row,x.cols[2],st.firstName||"");
   const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){emWriteCell(ws,x.row,col,note,true);filled++;}else{emWriteCell(ws,x.row,col,"",false);empty++;}};
-  if(x.isConduite){const vals=["inter","d1","d2"].map(kind=>emFindGradeNote(st.id,x.subjectId,period,year,kind));const present=vals.filter(v=>v!==undefined&&v!==null&&v!=="").map(Number);const avg=present.length===3?present.reduce((sum,v)=>sum+v,0)/3:null;emWriteCell(ws,x.row,x.cols[3],avg===null?"":avg,avg!==null);if(avg!==null)filled++;else empty++;}
+  if(x.isConduite){const avg=subjectAverageFor(st.id,x.subjectId,period,year);emWriteCell(ws,x.row,x.cols[3],avg===null?"":avg,avg!==null);if(avg!==null)filled++;else empty++;}
   else if(x.level==="college"){putNote(x.cols[3],"inter");putNote(x.cols[4],"d1");putNote(x.cols[5],"d2");}
   else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
  }

@@ -1515,11 +1515,20 @@ async function previewEducMasterImport(){
  try{
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false,cellStyles:true,cellNF:true});
   emTemplateWorkbook=wb;emTemplateFileName=file.name;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};emProcessedSheets=new Set();
-  const students=db.students.filter(x=>String(x.classId)===String(classId)&&String(x.establishment||activeSiteId)===String(activeSiteId));
-  const key=(n,p)=>emIdentity(n)+"|"+emIdentity(p),byName=new Map(),byMat=new Map();
-  for(const st of students){const k=key(st.lastName,st.firstName);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}}
+  const allSiteStudents=db.students.filter(x=>String(x.establishment||activeSiteId)===String(activeSiteId)&&!["ancien","exclu","transfere"].includes(String(x.status||"").toLowerCase()));
+  const students=allSiteStudents.filter(x=>String(x.classId)===String(classId));
+  const key=(n,p)=>emIdentity(n)+"|"+emIdentity(p),byName=new Map(),byNameAll=new Map(),byMat=new Map();
+  const addName=(map,k,st)=>{if(!map.has(k))map.set(k,[]);map.get(k).push(st);};
+  for(const st of allSiteStudents){const k=key(st.lastName||st.name,st.firstName||"");addName(byNameAll,k,st);const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}}
+  for(const st of students)addName(byName,key(st.lastName||st.name,st.firstName||""),st);
   const updates=new Map(),learnerRows=[];
-  const match=(mat,n,p)=>{const k=key(n,p),names=byName.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];if(ids.length===1){const st=ids[0];return key(st.lastName,st.firstName)===k?{student:st}:{reason:"Matricule associé à un autre nom"};}if(ids.length>1)return {reason:"Matricule présent plusieurs fois"};if(names.length===1){const st=names[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {reason:"Numéro EducMaster différent de celui déjà enregistré"};return {student:st};}if(names.length>1)return {reason:"Plusieurs élèves ont la même identité"};return {reason:"Élève non retrouvé dans cette classe"};};
+  const match=(mat,n,p)=>{const k=key(n,p),names=byName.get(k)||[],globalNames=byNameAll.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];
+   if(ids.length===1){const st=ids[0],studentKey=key(st.lastName||st.name,st.firstName||"");return studentKey===k?{student:st}:{reason:"Matricule déjà associé à un autre nom"};}
+   if(ids.length>1)return {reason:"Matricule présent plusieurs fois dans la gestion"};
+   const candidates=names.length?names:globalNames;
+   if(candidates.length===1){const st=candidates[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {reason:"Numéro EducMaster différent de celui déjà enregistré"};return {student:st};}
+   if(candidates.length>1)return {reason:"Identité présente plusieurs fois dans la gestion"};
+   return {reason:"Élève non retrouvé dans les apprenants de l’établissement"};};
   for(const sn of wb.SheetNames){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length||level!=="college")continue;
    const headerRow=data.slice(0,20).findIndex(row=>{const h=(row||[]).map(emNorm);return h.some(x=>x==="matricule"||x.includes("numeroeducmaster"))&&h.some(x=>x==="nom"||x.startsWith("nom"))&&h.some(x=>x==="prenom"||x==="prenoms"||x.startsWith("prenom"));});

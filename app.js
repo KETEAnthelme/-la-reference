@@ -1479,7 +1479,7 @@ function emRenderSelectedSheet(){
  '<label>2. Matière dans LA RÉFÉRENCE<select id="emCurrentSubject" onchange="emSetCurrentSubject(this.value)">'+options+'</select></label></div>'+
  '<p class="notice">'+(sh.missing.length?"Colonnes manquantes : "+esc(sh.missing.join(", ")):(emProcessedSheets.has(sh.name)?"Cette matière a déjà été automatisée. Vous pouvez la revoir.":"Vérifiez la matière, puis automatisez les notes de cette feuille."))+'</p>'+
  '<div class="table-wrap"><table class="table"><thead><tr><th>Nom</th><th>Prénoms</th><th>Numéro EducMaster</th><th>Élève LA RÉFÉRENCE</th><th>Identification</th></tr></thead><tbody>'+stRows+'</tbody></table></div>'+
- '<div class="button-row"><button class="btn primary" type="button" onclick="emAutomateCurrentSubject()" '+(sh.missing.length?"disabled":"")+'>'+(emProcessedSheets.has(sh.name)?"Réautomatiser cette matière":"Automatiser les notes de cette matière")+'</button><button class="btn light" type="button" onclick="emGoNextSheet()">Matière suivante</button></div>'+
+ '<div class="button-row"><button class="btn primary" type="button" onclick="emAutomateCurrentSubject()" '+(sh.missing.length?"disabled":"")+'>'+(emProcessedSheets.has(sh.name)?"Réautomatiser cette matière":"Automatiser les notes de cette matière")+'</button><button class="btn light" type="button" onclick="emGoNextSheet()">Matière suivante</button><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>'+(emTemplateMatricules.length?"Synchroniser les numéros EDUCMASTER":"Numéros EDUCMASTER synchronisés")+'</button></div>'+
  '<div id="emMappedCount" class="notice"></div>';
  const sel=document.getElementById("emCurrentSubject");if(sel)sel.value=emSheetMappings[sh.name]||"";
  rebuildEmTemplateRows();
@@ -1494,21 +1494,22 @@ async function emAutomateCurrentSubject(){
  const matter=liveSubjects.find(x=>String(x.id)===String(subjectId));if(!matter)return alert("Matière introuvable.");
  const period=emTemplateMeta.period,year=emTemplateMeta.yearId,ws=emTemplateWorkbook?.Sheets?.[sh.name];
  if(!ws)return alert("Feuille Excel introuvable dans le classeur importé.");
- let filled=0,empty=0,identified=0;
+ const rows=[];
  for(const learner of sh.learners){
   if(!learner.studentId)continue;
   const st=db.students.find(x=>String(x.id)===String(learner.studentId));if(!st)continue;
-  identified++;
-  emWriteCell(ws,learner.row,sh.cols[0],st.educmasterId||learner.mat||"",false);
-  emWriteCell(ws,learner.row,sh.cols[1],st.lastName||st.name||learner.nom||"",false);
-  emWriteCell(ws,learner.row,sh.cols[2],st.firstName||learner.pre||"",false);
-  for(const [kind,col] of [["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]]){
-   const note=emFindGradeNote(learner.studentId,matter.id,period,year,kind);
-   if(note!==undefined&&note!==null&&note!==""){emWriteCell(ws,learner.row,col,note,true);filled++;}
-   else{emWriteCell(ws,learner.row,col,"",false);empty++;}
-  }
+  const notes=[["inter",sh.cols[3]],["d1",sh.cols[4]],["d2",sh.cols[5]]].map(([kind,col])=>({kind,col,note:emFindGradeNote(learner.studentId,matter.id,period,year,kind)}));
+  rows.push({learner,st,notes});
  }
+ const filled=rows.reduce((n,x)=>n+x.notes.filter(v=>v.note!==undefined&&v.note!==null&&v.note!=="").length,0);
+ const empty=rows.reduce((n,x)=>n+x.notes.filter(v=>v.note===undefined||v.note===null||v.note==="").length,0);
  if(!confirm("Insérer dans la feuille « "+sh.name+" » les notes déjà enregistrées dans LA RÉFÉRENCE pour "+matter.nom+" ? "+filled+" note(s) trouvée(s), "+empty+" case(s) laissée(s) vide(s). Aucune note ne sera créée ou modifiée dans la gestion."))return;
+ for(const x of rows){
+  emWriteCell(ws,x.learner.row,sh.cols[0],x.st.educmasterId||x.learner.mat||"",false);
+  emWriteCell(ws,x.learner.row,sh.cols[1],x.st.lastName||x.st.name||x.learner.nom||"",false);
+  emWriteCell(ws,x.learner.row,sh.cols[2],x.st.firstName||x.learner.pre||"",false);
+  for(const v of x.notes)emWriteCell(ws,x.learner.row,v.col,v.note,true);
+ }
  emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();
  alert(matter.nom+" : "+filled+" note(s) insérée(s) dans le fichier EDUCMASTER, "+empty+" case(s) laissée(s) vide(s). Les notes de LA RÉFÉRENCE n’ont pas été modifiées. Passez à la matière suivante.");
 }
@@ -1530,10 +1531,10 @@ async function previewEducMasterImport(){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length||level!=="college")continue;
    const h=(data[0]||[]).map(emNorm),ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")),nom:h.findIndex(x=>x==="nom"||x==="nomdeleve"),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x==="prenomsdeleve"),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
    const cols=[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2],missing=[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]].filter(x=>x[1]<0).map(x=>x[0]),learners=[];
-   if(!missing.length)for(let r=1;r<data.length;r++){const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;const result=match(mat,nom,pre),st=result.student,item={sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""};learners.push(item);learnerRows.push(item);if(st&&mat&&!emMat(st.educmasterId))updates.set(String(st.id),{id:st.id,mat});}
+   if(!missing.length)for(let r=1;r<data.length;r++){const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;const result=match(mat,nom,pre),st=result.student,item={sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""};learners.push(item);learnerRows.push(item);if(st&&mat&&!emMat(st.educmasterId)){const keyId=String(st.id),prior=updates.get(keyId);if(prior&&emMat(prior.mat)!==emMat(mat)){updates.delete(keyId);updates.set(keyId,{id:st.id,mat:"",conflict:true});}else if(!prior)updates.set(keyId,{id:st.id,mat});}}
    emSheetSourceMeta.push({name:sn,cols,missing,learners});
   }
-  emTemplateMatricules=[...updates.values()];emTemplateLearners=learnerRows;emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
+  emTemplateMatricules=[...updates.values()].filter(x=>x.mat&&!x.conflict);emTemplateLearners=learnerRows;emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
   emCurrentSheet=emSheetSourceMeta.find(x=>!x.missing.length)?.name||"";
   const matched=new Set(learnerRows.filter(x=>x.studentId).map(x=>String(x.studentId))).size;
   document.getElementById("emPreview").innerHTML='<div class="cards">'+stat("Élèves identifiés",matched)+stat("Numéros à attribuer",emTemplateMatricules.length)+stat("Feuilles exploitables",emSheetSourceMeta.filter(x=>!x.missing.length).length)+'</div><div class="card" style="margin:12px 0"><p>Les numéros EducMaster identifiés seront enregistrés dans les dossiers des élèves. Les numéros déjà présents et les correspondances ambiguës seront protégés.</p><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>Enregistrer les numéros EducMaster identifiés dans la gestion</button></div>';
@@ -1576,9 +1577,9 @@ async function exportEducMasterTemplate(){
  for(const x of emTemplateRows){
   if(!emSelectedSheets.includes(x.sheet))continue;
   const ws=wb.Sheets[x.sheet];if(!ws)continue;const st=db.students.find(y=>String(y.id)===String(x.studentId));if(!st)continue;
-  const put=(r,c,v)=>{if(c>=0&&c!==undefined){ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};}};
+  const put=(r,c,v)=>{if(c>=0&&c!==undefined)emWriteCell(ws,r,c,v,false);};
   put(x.row,x.cols[0],st.educmasterId||x.matricule||"");put(x.row,x.cols[1],st.lastName||st.name||"");put(x.row,x.cols[2],st.firstName||"");
-  const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:col})]={t:"n",v:Number(note)};filled++;}else empty++;};
+  const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){emWriteCell(ws,x.row,col,note,true);filled++;}else{emWriteCell(ws,x.row,col,"",false);empty++;}};
   if(x.level==="college"){putNote(x.cols[3],"inter");putNote(x.cols[4],"d1");putNote(x.cols[5],"d2");}
   else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
  }

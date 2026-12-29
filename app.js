@@ -1578,7 +1578,7 @@ async function exportEducMasterTemplate(){
   const put=(r,c,v)=>{if(c>=0&&c!==undefined){ws[XLSX.utils.encode_cell({r,c})]={t:"s",v:String(v??"")};}};
   put(x.row,x.cols[0],st.educmasterId||x.matricule||"");put(x.row,x.cols[1],st.lastName||st.name||"");put(x.row,x.cols[2],st.firstName||"");
   const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:col})]={t:"n",v:Number(note)};filled++;}else empty++;};
-  if(x.level==="college"){putNote(x.cols.inter,"inter");putNote(x.cols.d1,"d1");putNote(x.cols.d2,"d2");}
+  if(x.level==="college"){putNote(x.cols[3],"inter");putNote(x.cols[4],"d1");putNote(x.cols[5],"d2");}
   else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
  }
  const safe=emTemplateFileName.replace(/\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");

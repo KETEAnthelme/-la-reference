@@ -1460,7 +1460,7 @@ function rebuildEmTemplateRows(){
  for(const sh of emSheetSourceMeta){
   const subjectId=emSheetMappings[sh.name];
   if(!subjectId||!sh.cols||sh.cols.some(v=>v<0))continue;
-  for(const learner of sh.learners)if(learner.studentId)emTemplateRows.push({level:"college",sheet:sh.name,row:learner.row,studentId:learner.studentId,subjectId:Number(subjectId),cols:sh.cols,matricule:learner.mat,identityConfirmed:true});
+  for(const learner of sh.learners)if(learner.studentId)emTemplateRows.push({level:"college",sheet:sh.name,row:learner.row,studentId:learner.studentId,subjectId:Number(subjectId),cols:sh.cols,isConduite:!!sh.isConduite,matricule:learner.mat,identityConfirmed:true});
  }
  emSelectedSheets=emSheetSourceMeta.filter(x=>emSheetMappings[x.name]&&emProcessedSheets.has(x.name)).map(x=>x.name);
  const usable=emSheetSourceMeta.filter(x=>!x.missing.length);
@@ -1586,7 +1586,8 @@ async function exportEducMasterTemplate(){
   const put=(r,c,v)=>{if(c>=0&&c!==undefined)emWriteCell(ws,r,c,v,false);};
   put(x.row,x.cols[0],st.educmasterId||x.matricule||"");put(x.row,x.cols[1],st.lastName||st.name||"");put(x.row,x.cols[2],st.firstName||"");
   const putNote=(col,kind)=>{if(col<0)return;const note=emFindGradeNote(st.id,x.subjectId,period,year,kind);if(note!==undefined&&note!==null&&note!==""){emWriteCell(ws,x.row,col,note,true);filled++;}else{emWriteCell(ws,x.row,col,"",false);empty++;}};
-  if(x.level==="college"){putNote(x.cols[3],"inter");putNote(x.cols[4],"d1");putNote(x.cols[5],"d2");}
+  if(x.isConduite){const vals=["inter","d1","d2"].map(kind=>emFindGradeNote(st.id,x.subjectId,period,year,kind));const present=vals.filter(v=>v!==undefined&&v!==null&&v!=="").map(Number);const avg=present.length===3?present.reduce((sum,v)=>sum+v,0)/3:null;emWriteCell(ws,x.row,x.cols[3],avg===null?"":avg,avg!==null);if(avg!==null)filled++;else empty++;}
+  else if(x.level==="college"){putNote(x.cols[3],"inter");putNote(x.cols[4],"d1");putNote(x.cols[5],"d2");}
   else{const g=find(st.id,x.subjectId,x.type);if(g&&g.note!==null&&g.note!==""){ws[XLSX.utils.encode_cell({r:x.row,c:x.col})]={t:"n",v:Number(g.note)};filled++;}else empty++;}
  }
  const safe=emTemplateFileName.replace(/\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");

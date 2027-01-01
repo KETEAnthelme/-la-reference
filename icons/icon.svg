@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1768b5"/><stop offset="1" stop-color="#082f5f"/></linearGradient></defs>
+<rect x="12" y="12" width="488" height="488" rx="104" fill="url(#b)" stroke="#d9e7f5" stroke-width="12"/>
+<g fill="none" stroke="#f5bd28" stroke-width="13" stroke-linecap="round"><path d="M115 300C72 244 82 165 142 116M397 300c43-56 33-135-27-184"/><path d="M105 232l-38-15m57-47-27-34m292 96 38-15m-57-47 27-34"/></g>
+<g fill="#fff" stroke="#fff" stroke-linejoin="round"><path d="M256 76 105 143l151 67 151-67z"/><path d="M156 166v56c56 39 144 39 200 0v-56l-100 44z"/><path d="M132 282q62-34 124 10 62-44 124-10v93q-62-34-124 10-62-44-124-10z" fill="#f7fbff" stroke="#fff" stroke-width="9"/><path d="M256 292v93" fill="none" stroke="#0b4f9c" stroke-width="8"/></g>
+<text x="256" y="435" text-anchor="middle" font-family="Georgia,serif" font-size="39" font-weight="bold" fill="#fff">LA RÉFÉRENCE</text>
+</svg>

@@ -373,8 +373,9 @@ function classEditionPage(){
  <p class="muted">Choisissez d’abord la classe, puis l’élève. Son identité et son numéro EDUCMASTER seront récupérés automatiquement depuis son dossier.</p>
  <div class="form-grid">
   <label>Classe de l’élève<select id="adminDocClass" onchange="refreshAdminDocStudents()"><option value="">Choisir une classe</option>${opts}</select></label>
-  <label>Apprenant<select id="adminDocStudent" onchange="refreshAdminDocIdentity()"><option value="">Choisir d’abord une classe</option></select></label>
-  <label>Document à préparer<select id="adminDocType" onchange="updateAdminDocActions()"><option value="convocation">Convocation des parents</option><option value="certificate">Certificat de scolarité</option><option value="absence">Fiche de justification d’absence</option></select></label>\n  <label>Type d’établissement (certificat)<select id="adminDocStage"><option value="secondaire">Secondaire</option><option value="primaire">Primaire</option><option value="maternelle">Maternelle</option></select></label>
+  <label id="adminDocStudentLabel">Apprenant<select id="adminDocStudent" onchange="refreshAdminDocIdentity()"><option value="">Choisir d’abord une classe</option></select></label>
+  <label>Document à préparer<select id="adminDocType" onchange="updateAdminDocActions()"><option value="convocation">Convocation des parents</option><option value="certificate">Certificat de scolarité</option><option value="absence">Fiche de justification d’absence</option></select></label>\n  <label id="adminDocScopeWrap">Destinataire de la convocation<select id="adminDocScope" onchange="updateAdminDocActions()"><option value="student">Un seul élève</option><option value="class">Toute la classe</option></select></label>
+  <label id="adminDocStageWrap">Type d’établissement (certificat)<select id="adminDocStage"><option value="secondaire">Secondaire</option><option value="primaire">Primaire</option><option value="maternelle">Maternelle</option></select></label>
  </div>
  <div id="adminDocIdentity" class="notice" style="margin-top:12px">Sélectionnez une classe et un apprenant pour afficher son identité.</div>
  <div class="form-grid" style="margin-top:12px">
@@ -394,9 +395,15 @@ function classEditionPage(){
  <div class="card"><div class="form-grid"><label>Classe à éditer<select id="editionClass">${opts}</select></label><label>Période des notes et bulletins<select id="editionPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label></div><h3 style="margin-top:18px">Documents à imprimer</h3><div class="form-grid"><label><input type="checkbox" class="edition-doc" value="roster" checked> Liste nominative de la classe</label><label><input type="checkbox" class="edition-doc" value="grades" checked> Fiches de notes par élève</label><label><input type="checkbox" class="edition-doc" value="bulletins" checked> Bulletins scolaires</label><label><input type="checkbox" class="edition-doc" value="cards" checked> Cartes scolaires</label><label><input type="checkbox" class="edition-doc" value="timetable" checked> Emploi du temps de la classe</label><label><input type="checkbox" class="edition-doc" value="debts" checked> Grille de scolarité et liste des impayés</label></div><p class="muted" style="margin-top:12px">Les documents sont préparés à partir des données réellement enregistrées. Les notes, photos ou horaires absents ne seront pas inventés. Chaque document commence sur une nouvelle page A4 lorsque nécessaire.</p><button class="btn primary" onclick="printClassEdition()">Imprimer les documents sélectionnés</button></div>`);
 }
 function updateAdminDocActions(){
- const kind=val('adminDocType'),labels={convocation:'la convocation',certificate:'le certificat de scolarité',absence:'la fiche de justification d’absence'};
+ const kind=val('adminDocType'),scope=val('adminDocScope')||'student';
+ const labels={convocation:'la convocation',certificate:'le certificat de scolarité',absence:'la fiche de justification d’absence'};
  const label=labels[kind]||'le document choisi',box=document.getElementById('adminDocActions');
- if(box)box.innerHTML='<button class="btn primary" type="button" onclick="downloadAdminStudentDocument(\'word\')">Télécharger '+label+' en Word</button><button class="btn light" type="button" onclick="downloadAdminStudentDocument(\'pdf\')">Imprimer '+label+' en PDF</button>';
+ const scopeWrap=document.getElementById('adminDocScopeWrap'),studentLabel=document.getElementById('adminDocStudentLabel'),stageWrap=document.getElementById('adminDocStageWrap');
+ const classMode=kind==='convocation'&&scope==='class';
+ if(scopeWrap)scopeWrap.style.display=kind==='convocation'?'':'none';
+ if(studentLabel)studentLabel.style.display=classMode?'none':'';
+ if(stageWrap)stageWrap.style.display=kind==='certificate'?'':'none';
+ if(box)box.innerHTML='<button class="btn primary" type="button" onclick="downloadAdminStudentDocument(\\'word\\')">Télécharger '+(classMode?'les convocations de la classe':label)+' en Word</button><button class="btn light" type="button" onclick="downloadAdminStudentDocument(\\'pdf\\')">Imprimer '+(classMode?'les convocations de la classe':label)+' en PDF</button>';
 }
 function refreshAdminDocStudents(){
  const classId=String(val('adminDocClass')||''),select=document.getElementById('adminDocStudent');
@@ -424,7 +431,7 @@ function adminStudentDocumentHtml(st,kind){
  const tel=esc(site.telephone||'01 95 71 00 71 • 01 97 87 87 50');
  const commonStyle='font-family:Arial,sans-serif;color:#111;font-size:11pt;line-height:1.35';
  const header='<div style="text-align:center"><b>COLLÈGE LA RÉFÉRENCE</b><br>07 BP 1345 Cotonou<br>Année scolaire : '+esc(year)+'<hr></div>';
- if(kind==='convocation')return `<div style="${commonStyle}"><div style="text-align:center"><b>COLLÈGE LA RÉFÉRENCE</b><br>07 BP 1345 Cotonou<br>Année scolaire : ${esc(year)}</div><p style="text-align:right">Cotonou, le …… / …… / 2026</p><h2 style="text-align:center">CONVOCATION DES PARENTS D’ÉLÈVES</h2><p>Madame, Monsieur,</p><p>La Direction du Collège La RÉFÉRENCE vous prie de bien vouloir prendre part à une rencontre avec l’administration de l’établissement, afin d’échanger au sujet de la scolarité et du suivi de votre enfant.</p><p>Nom et prénoms de l’élève : <b>${name}</b></p><p>Classe : <b>${className}</b></p><p>Date de la rencontre : ${date}</p><p>Heure : ${time}</p><p>Lieu : ${place}</p><p>Objet de la convocation : ${reason}</p><p>Votre présence est vivement souhaitée. En cas d’empêchement, nous vous prions de prendre contact avec l’administration de l’établissement.</p><p>Veuillez agréer, Madame, Monsieur, l’expression de nos salutations distinguées.</p><p style="text-align:right;margin-top:30px">La Direction<br><br>Signature et cachet</p><hr><h3>Partie à retourner à l’établissement</h3><p>Je soussigné(e), ................................................................................, parent/tuteur de l’élève <b>${name}</b>, en classe de <b>${className}</b>, reconnais avoir reçu la présente convocation.</p><p>Date : …… / …… / 2026 <span style="float:right">Signature du parent : ........................................</span></p></div>`;
+ if(kind==='convocation')return `<div style="${commonStyle}"><div style="text-align:center"><b>COLLÈGE LA RÉFÉRENCE</b><br>07 BP 1345 Cotonou<br>Année scolaire : ${esc(year)}</div><p style="text-align:right">Cotonou, le ${date}</p><h2 style="text-align:center">CONVOCATION DES PARENTS D’ÉLÈVES</h2><p>Madame, Monsieur,</p><p>La Direction du Collège La RÉFÉRENCE vous prie de bien vouloir prendre part à une rencontre avec l’administration de l’établissement, afin d’échanger au sujet de la scolarité et du suivi de votre enfant.</p><p>Nom et prénoms de l’élève : <b>${name}</b></p><p>Classe : <b>${className}</b></p><p>Date de la rencontre : ${date}</p><p>Heure : ${time}</p><p>Lieu : ${place}</p><p>Objet de la convocation : ${reason}</p><p>Votre présence est vivement souhaitée. En cas d’empêchement, nous vous prions de prendre contact avec l’administration de l’établissement.</p><p>Veuillez agréer, Madame, Monsieur, l’expression de nos salutations distinguées.</p><p style="text-align:right;margin-top:30px">La Direction<br><br>Signature et cachet</p><hr><h3>Partie à retourner à l’établissement</h3><p>Je soussigné(e), ................................................................................, parent/tuteur de l’élève <b>${name}</b>, en classe de <b>${className}</b>, reconnais avoir reçu la présente convocation.</p><p>Date : ${date} <span style="float:right">Signature du parent : ........................................</span></p></div>`;
  if(kind==='certificate'){
   if(stage==='maternelle'||stage==='primaire'){
    const isMat=stage==='maternelle',schoolName=isMat?'Ecole Maternelle « LUZ CLARITA »':'Ecole Primaire Privée LA DIFFERENCE';
@@ -436,25 +443,31 @@ function adminStudentDocumentHtml(st,kind){
  return `<div style="${commonStyle}"><div style="text-align:center"><b>COLLÈGE LA RÉFÉRENCE</b><br>07 BP 1345 – COTONOU<br>Tél. : 01 95 71 00 71 • 01 97 87 87 50 • 01 51 73 22 60 • 01 47 52 10 35<br>01 40 04 15 58 • 01 53 95 50 08 • 01 66 19 71 75 • 01 48 09 06 18</div><h2 style="text-align:center">FICHE DE JUSTIFICATION D’ABSENCE<br>ET DE RÉGULARISATION DES ÉVALUATIONS</h2><p>Année scolaire : ${esc(year)} <span style="float:right">N° de fiche : ................................</span></p><h3>1. IDENTIFICATION DE L’ÉLÈVE</h3><p>Nom et prénoms : <b>${name}</b></p><p>Classe : <b>${className}</b>　Matricule (facultatif) : <b>${matricule}</b></p><p>N° EDUCMASTER : <b>${educ}</b></p><h3>2. INFORMATIONS RELATIVES À L’ABSENCE</h3><p>Période d’absence : du ${date} au ........ / ........ / ................</p><p>Motif de l’absence : cocher la case correspondante</p><p>□ Maladie / raison de santé　 □ Raison familiale　 □ Autorisation préalable de l’administration</p><p>Autre motif : ${reason}</p><h3>3. ÉVALUATIONS À RÉGULARISER</h3><p>Préciser les matières et les évaluations manquées (interrogation, devoir ou ensemble des évaluations de la période).</p><p style="line-height:2.3">..............................................................................................................................................................................................<br>..............................................................................................................................................................................................<br>..............................................................................................................................................................................................<br>..............................................................................................................................................................................................</p><h3>4. À L’ATTENTION DE L’ENSEIGNANT(E)</h3><p>L’administration, après examen du motif présenté, reconnaît le caractère justifié de l’absence de l’élève désigné(e) ci-dessus. Nous vous prions de bien vouloir prendre les dispositions pédagogiques appropriées afin de permettre à l’élève de régulariser les évaluations qu’il/elle n’a pu effectuer durant cette période. Selon la situation, cette régularisation pourra prendre la forme d’une interrogation ou d’un devoir de remplacement, ou de la reprise des évaluations manquées sur la période concernée.</p><p>Fait à Cotonou, le ${date}<span style="float:right">LA DIRECTION<br><br>Signature et cachet</span></p><p style="text-align:center;margin-top:35px">Document administratif à présenter à l’enseignant(e) concerné(e).</p></div>`;
 }
 function downloadAdminStudentDocument(format){
- const st=db.students.find(x=>String(x.id)===String(val('adminDocStudent')));
- if(!val('adminDocClass'))return alert('Choisissez d’abord la classe.');
- if(!st)return alert('Choisissez l’apprenant concerné.');
- if(String(st.classId)!==String(val('adminDocClass')))return alert('L’apprenant ne correspond pas à la classe sélectionnée.');
- const kind=val('adminDocType'),labels={convocation:'Convocation des parents',certificate:'Certificat de scolarité',absence:'Fiche de justification d’absence'};
- const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${labels[kind]}</title><style>@page{size:A4;margin:18mm}body{font:11.5pt Arial,sans-serif;color:#172033;line-height:1.42}.official{text-align:center}.official p{margin:2px}.republic{font-weight:bold;font-size:15pt}.date-line{text-align:right;margin:20px 0}.sign-right{text-align:right;margin-top:28px}.sign-gap{float:right}.fields p{margin:8px 0}.rating{margin-left:38px}.writing-lines{line-height:2.1}h1{text-align:center;font-size:16pt;margin:24px 0}h3{margin-top:18px;font-size:12pt}.center{text-align:center}hr{border:0;border-top:1px solid #2776b9;margin:13px 0}</style></head><body>${adminStudentDocumentHtml(st,kind)}</body></html>`;
- const base='LA_REFERENCE_'+kind+'_'+String(st.name||'eleve').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/gi,'_');
- if(format==='word'){
-  const blob=new Blob(['\\ufeff',html],{type:'application/msword;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=base+'.doc';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);return;
+ const classId=String(val('adminDocClass')||''),kind=val('adminDocType'),scope=val('adminDocScope')||'student';
+ if(!classId)return alert('Choisissez d’abord la classe.');
+ const classStudents=db.students.filter(x=>String(x.classId)===classId&&x.status!=='ancien'&&x.status!=='exclu').sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fr'));
+ let selectedStudents=[];
+ if(kind==='convocation'&&scope==='class')selectedStudents=classStudents;
+ else{
+  const st=db.students.find(x=>String(x.id)===String(val('adminDocStudent')));
+  if(!st)return alert('Choisissez l’apprenant concerné.');
+  if(String(st.classId)!==classId)return alert('L’apprenant ne correspond pas à la classe sélectionnée.');
+  selectedStudents=[st];
  }
- const frame=document.createElement('iframe');
- frame.setAttribute('aria-hidden','true');
- frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
- document.body.appendChild(frame);
- const w=frame.contentWindow;
- w.document.open();
- w.document.write(html.replace('</body>','<script>window.onload=()=>setTimeout(()=>window.print(),300)<\\/script></body>'));
- w.document.close();
- setTimeout(()=>{try{w.focus();w.print();}catch(e){alert('Impossible d’ouvrir l’impression. Utilisez le téléchargement Word ou autorisez l’impression dans le navigateur.');}finally{setTimeout(()=>frame.remove(),1200);}},450);
+ if(!selectedStudents.length)return alert('Aucun apprenant actif dans cette classe.');
+ const labels={convocation:'Convocation des parents',certificate:'Certificat de scolarité',absence:'Fiche de justification d’absence'};
+ const pages=selectedStudents.map(st=>'<section class="document-page">'+adminStudentDocumentHtml(st,kind)+'</section>').join('');
+ const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${labels[kind]}</title><style>@page{size:A4;margin:18mm}body{font:11.5pt Arial,sans-serif;color:#172033;line-height:1.42}.document-page{page-break-after:always;break-after:page}.document-page:last-child{page-break-after:auto;break-after:auto}</style></head><body>${pages}</body></html>`;
+ const cleanName=String(selectedStudents[0].name||'eleve').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/gi,'_');
+ const base='LA_REFERENCE_'+kind+(selectedStudents.length>1?'_'+selectedStudents.length+'_eleves':'_'+cleanName);
+ if(format==='word'){
+  const blob=new Blob(['\\ufeff',html],{type:'application/msword;charset=utf-8'}),link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);link.download=base+'.doc';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);return;
+ }
+ const frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');
+ frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';document.body.appendChild(frame);
+ const w=frame.contentWindow;w.document.open();w.document.write(html.replace('</body>','<script>window.onload=()=>setTimeout(()=>window.print(),300)<\\/script></body>'));w.document.close();
+ setTimeout(()=>{try{w.focus();w.print();}catch(e){alert('Impossible d’ouvrir l’impression. Utilisez le téléchargement Word ou vérifiez les paramètres du navigateur.');}finally{setTimeout(()=>frame.remove(),1200);}},450);
 }
 
 function printClassEdition(){

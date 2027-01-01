@@ -100,6 +100,7 @@ function showPage(p){
  const accessNav=document.querySelector('button[data-page="access"]');if(accessNav)accessNav.style.display=currentProfile?.role==="administrateur_general"?"block":"none";
  applyRoleNavigation();
  document.getElementById("content").innerHTML=(p==="groups"?groupsPage():(p==="hr"?hrPage():(pages[p]||pages.dashboard)()));
+ if(p==="edition"){updateAdminDocActions();loadQuarterlyReportForm();}
  if(["groups","grades","schedule","attendance","students","teachers","classes","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual"].includes(p)) addPagePrintExport(p);
  if(p==="recycle-bin")refreshRecycleBin();if(p==="edition-list")refreshEditionView();if(p==="edition-grades")refreshEditionGradeSheet();if(p==="edition-debtors")refreshEditionDebtors();if(p==="edition-em-list")refreshEmList();if(p==="edition-em-notes")refreshEmNotes();
  if(currentProfile?.role==="parent"){
@@ -365,7 +366,7 @@ async function saveQuarterlyReport(){
  if(!yearId)return alert('Aucune année scolaire active n’est disponible.');
  const term=Number(val('annualTerm')),period=['','1er trimestre','2e trimestre','3e trimestre'][term];
  const notes=(db.grades||[]).filter(g=>String(g.period||'').toLowerCase()===period.toLowerCase());
- const values=notes.map(g=>Number(g.note)).filter(Number.isFinite);
+ const values=notes.filter(g=>g.note!==null&&g.note!==undefined&&g.note!=='').map(g=>Number(g.note)).filter(Number.isFinite);
  const active=(db.students||[]).filter(x=>x.status!=='ancien'&&x.status!=='exclu');
  const snapshot={effectif_actif:active.length,garcons:active.filter(x=>String(x.sex||'').toUpperCase().startsWith('M')).length,filles:active.filter(x=>String(x.sex||'').toUpperCase().startsWith('F')).length,classes:(db.classes||[]).length,enseignants:(db.teachers||[]).length,notes_enregistrees:notes.length,moyenne_notes:values.length?values.reduce((a,b)=>a+b,0)/values.length:null};
  const {data:userData}=await supabaseClient.auth.getUser();
@@ -418,7 +419,7 @@ function classEditionPage(){
   <label>Classe de l’élève<select id="adminDocClass" onchange="refreshAdminDocStudents()"><option value="">Choisir une classe</option>${opts}</select></label>
   <label id="adminDocStudentLabel">Apprenant<select id="adminDocStudent" onchange="refreshAdminDocIdentity()"><option value="">Choisir d’abord une classe</option></select></label>
   <label>Document à préparer<select id="adminDocType" onchange="updateAdminDocActions()"><option value="convocation">Convocation des parents</option><option value="certificate">Certificat de scolarité</option><option value="absence">Fiche de justification d’absence</option></select></label>\n  <label id="adminDocScopeWrap">Destinataire de la convocation<select id="adminDocScope" onchange="updateAdminDocActions()"><option value="student">Un seul élève</option><option value="class">Toute la classe</option></select></label>
-  <label id="adminDocStageWrap">Type d’établissement (certificat)<select id="adminDocStage"><option value="secondaire">Secondaire</option><option value="primaire">Primaire</option><option value="maternelle">Maternelle</option></select></label>
+  <label id="adminDocStageWrap" style="display:none">Type d’établissement (certificat)<select id="adminDocStage"><option value="secondaire">Secondaire</option><option value="primaire">Primaire</option><option value="maternelle">Maternelle</option></select></label>
  </div>
  <div id="adminDocIdentity" class="notice" style="margin-top:12px">Sélectionnez une classe et un apprenant pour afficher son identité.</div>
  <div class="form-grid" style="margin-top:12px">

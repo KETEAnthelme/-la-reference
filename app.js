@@ -1884,9 +1884,13 @@ function toggleLoginFields(){
  const parent=val("loginRole")==="parent";
  document.getElementById("adminLoginFields").classList.toggle("hidden",!admin);
  document.getElementById("staffLoginFields").classList.toggle("hidden",admin);
- document.getElementById("loginUser").classList.toggle("hidden",parent);
- document.getElementById("loginFirstName").classList.toggle("hidden",parent);
- document.getElementById("loginParentPhone")?.classList.toggle("hidden",!parent);
+ document.getElementById("loginUser").classList.remove("hidden");
+ document.getElementById("loginFirstName").classList.remove("hidden");
+ document.getElementById("loginParentPhone")?.classList.add("hidden");
+ const nom=document.getElementById("loginUser"),prenom=document.getElementById("loginFirstName"),pass=document.getElementById("loginPass");
+ if(nom)nom.placeholder=parent?"Nom de famille de l’enfant":"Nom";
+ if(prenom)prenom.placeholder=parent?"Prénom de l’enfant (pas besoin de tous les prénoms)":"Prénom(s)";
+ if(pass){pass.placeholder=parent?"Numéro EDUCMASTER de l’enfant":"Votre mot de passe";pass.setAttribute("inputmode",parent?"numeric":"text");}
 }
 async function submitTemporaryPasswordChange(){
  const p1=val("forcedNewPassword"),p2=val("forcedNewPasswordConfirm"),feedback=document.getElementById("forcedPasswordFeedback");
@@ -1911,8 +1915,8 @@ async function login(){
    const {error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;
   }else{
    const nom=val("loginUser").trim(),prenom=val("loginFirstName").trim(),password=val("loginPass"),telephone=val("loginParentPhone")?.trim()||"";
-   if(!password||(isParent?!telephone:(!nom||!prenom)))throw new Error(isParent?"Saisissez votre numéro de téléphone et votre mot de passe.":"Saisissez votre nom, votre prénom et votre mot de passe.");
-   const {data,error}=await supabaseClient.functions.invoke("login-by-name",{body:isParent?{role:"parent",telephone,password}:{nom,prenom,password,role:selectedRole}});
+   if(!password||!nom||!prenom)throw new Error(isParent?"Saisissez le nom et le prénom de l'enfant ainsi que son numéro EDUCMASTER.":"Saisissez votre nom, votre prénom et votre mot de passe.");
+   const {data,error}=await supabaseClient.functions.invoke("login-by-name",{body:isParent?{role:"parent",eleve_nom:nom,eleve_prenom:prenom,numero_educmaster:password,password}:{nom,prenom,password,role:selectedRole}});
    if(error||data?.error)throw new Error(data?.error||error?.message||"Connexion impossible.");
    mustChangePassword=data.must_change_password===true;
    const {error:sessionError}=await supabaseClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(sessionError)throw sessionError;

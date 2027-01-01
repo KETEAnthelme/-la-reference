@@ -404,7 +404,7 @@ async function downloadInstitutionalDocument(kind,format){
   }
  }
  const prospectus=kind==='prospectus';
- const pageCss=prospectus?'@page{size:A3 landscape;margin:5mm}body{width:405mm;font:6.8pt Arial,sans-serif;line-height:1.08;color:#172033}h1{font-size:12pt;margin:5px 0}h2{font-size:8pt;margin:4px 0}p{margin:2px 0}.inst-head{font-size:7pt;padding-bottom:3px}table{width:100%;border-collapse:collapse;margin:3px 0;font-size:5.4pt;table-layout:fixed}th,td{border:0.4pt solid #7890aa;padding:1.2px 2px;text-align:left;overflow-wrap:anywhere}th{background:#e8f0fa}';
+ const pageCss=prospectus?'@page{size:A3 landscape;margin:5mm}body{width:405mm;font:6.8pt Arial,sans-serif;line-height:1.08;color:#172033}h1{font-size:12pt;margin:5px 0}h2{font-size:8pt;margin:4px 0}p{margin:2px 0}.inst-head{font-size:7pt;padding-bottom:3px}table{width:100%;border-collapse:collapse;margin:3px 0;font-size:5.4pt;table-layout:fixed}th,td{border:0.4pt solid #7890aa;padding:1.2px 2px;text-align:left;overflow-wrap:anywhere}th{background:#e8f0fa}':'';
  const normalCss='@page{size:A4;margin:12mm}body{font:10pt Arial,sans-serif;line-height:1.28;color:#172033}.inst-head{text-align:center;font-size:9pt;border-bottom:2px solid #245a9b;padding-bottom:8px}h1{text-align:center;color:#174d83;font-size:16pt;margin:18px 0}h2{color:#174d83;font-size:11pt;margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:8pt}th,td{border:1px solid #7890aa;padding:4px;text-align:left}th{background:#e8f0fa}p{margin:6px 0}';
  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>'+(prospectus?pageCss:normalCss)+'</style></head><body>'+body+'</body></html>';
  if(format==='pdf'){

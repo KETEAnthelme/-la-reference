@@ -16,7 +16,8 @@
     "appId": "bj.gsplareference.desktop",
     "productName": "AG.LA REFERENCE",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "desktop-resources"
     },
     "files": [
       "desktop/**/*",

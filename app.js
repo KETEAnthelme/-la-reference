@@ -446,7 +446,7 @@ function updateAdminDocActions(){
  if(scopeWrap)scopeWrap.style.display=kind==='convocation'?'':'none';
  if(studentLabel)studentLabel.style.display=classMode?'none':'';
  if(stageWrap)stageWrap.style.display=kind==='certificate'?'':'none';
- if(box)box.innerHTML='<button class="btn primary" type="button" onclick="downloadAdminStudentDocument(\\'word\\')">Télécharger '+(classMode?'les convocations de la classe':label)+' en Word</button><button class="btn light" type="button" onclick="downloadAdminStudentDocument(\\'pdf\\')">Imprimer '+(classMode?'les convocations de la classe':label)+' en PDF</button>';
+ if(box)box.innerHTML='<button class="btn primary" type="button" onclick="downloadAdminStudentDocument(&quot;word&quot;)">Télécharger '+(classMode?'les convocations de la classe':label)+' en Word</button><button class="btn light" type="button" onclick="downloadAdminStudentDocument(&quot;pdf&quot;)">Imprimer '+(classMode?'les convocations de la classe':label)+' en PDF</button>';
 }
 function refreshAdminDocStudents(){
  const classId=String(val('adminDocClass')||''),select=document.getElementById('adminDocStudent');

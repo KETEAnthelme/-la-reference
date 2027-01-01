@@ -1608,7 +1608,7 @@ async function previewEducMasterImport(){
   const updates=new Map(),learnerRows=[];
   const emDateValue=v=>{if(v===null||v===undefined||v==="")return null;if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==="number"&&v>10000&&v<100000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);return d.toISOString().slice(0,10);}const s=String(v).trim();if(!s)return null;const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");const d=new Date(s);return !isNaN(d)?d.toISOString().slice(0,10):null;};
   const match=(mat,n,p)=>{const k=key(n,p),names=byName.get(k)||[],globalNames=byNameAll.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];
-   if(ids.length===1){const st=ids[0],studentKey=key(st.lastName||st.name,st.firstName||"");return studentKey===k?{student:st}:{reason:"Matricule déjà associé à un autre nom"};}
+   if(ids.length===1){return {student:ids[0]};}
    if(ids.length>1)return {reason:"Matricule présent plusieurs fois dans la gestion"};
    const candidates=names.length?names:globalNames;
    if(candidates.length===1){const st=candidates[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {reason:"Numéro EducMaster différent de celui déjà enregistré"};return {student:st};}
@@ -1624,7 +1624,7 @@ async function previewEducMasterImport(){
      const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;
      const result=match(mat,nom,pre),st=result.student,birthDate=ix.birthDate>=0?emDateValue(line[ix.birthDate]):null,birthPlace=ix.birthPlace>=0?String(line[ix.birthPlace]??"").trim(): "",item={sheet:sn,row:r,mat,nom,pre,birthDate,birthPlace,studentId:st?.id||null,reason:result.reason||""};
      learners.push(item);learnerRows.push(item);
-     if(st){const keyId=String(st.id),prior=updates.get(keyId)||{id:st.id,mat:"",nom:"",prenoms:"",date_naissance:"",lieu_naissance:""};if(mat&&!emMat(st.educmasterId)){if(prior.mat&&emMat(prior.mat)!==emMat(mat)){prior.conflict=true;prior.mat="";}else if(!prior.conflict)prior.mat=mat;}if(nom&&!st.lastName)prior.nom=nom;if(pre&&!st.firstName)prior.prenoms=pre;if(birthDate&&!st.birthDate)prior.date_naissance=birthDate;if(birthPlace&&!st.birthPlace)prior.lieu_naissance=birthPlace;if(prior.mat||prior.nom||prior.prenoms||prior.date_naissance||prior.lieu_naissance)updates.set(keyId,prior);}
+     if(st){const keyId=String(st.id),prior=updates.get(keyId)||{id:st.id,mat:"",nom:"",prenoms:"",date_naissance:"",lieu_naissance:""};if(mat&&!emMat(st.educmasterId)){if(prior.mat&&emMat(prior.mat)!==emMat(mat)){prior.conflict=true;prior.mat="";}else if(!prior.conflict)prior.mat=mat;}if(nom)prior.nom=nom;if(pre)prior.prenoms=pre;if(birthDate)prior.date_naissance=birthDate;if(birthPlace)prior.lieu_naissance=birthPlace;if(prior.mat||prior.nom||prior.prenoms||prior.date_naissance||prior.lieu_naissance)updates.set(keyId,prior);}
     }
     // Le classeur importé est une copie de travail : vider immédiatement les anciennes notes du modèle dans les trois colonnes prévues, sans toucher aux noms, matricules, en-têtes ni styles.
     for(let r=headerRow+1;r<data.length;r++){
@@ -1654,10 +1654,10 @@ async function emAssignIdentifiedNumbers(){
    if(readError||!current){failed++;continue;}
    const existing=emMat(current.numero_educmaster),incoming=emMat(x.mat),patch={};
    if(incoming){if(existing&&existing!==incoming){conflicts++;continue;}if(!existing)patch.numero_educmaster=incoming;}
-   if(!String(current.nom||"").trim()&&x.nom)patch.nom=x.nom;
-   if(!String(current.prenoms||"").trim()&&x.prenoms)patch.prenoms=x.prenoms;
-   if(!current.date_naissance&&x.date_naissance)patch.date_naissance=x.date_naissance;
-   if(!String(current.lieu_naissance||"").trim()&&x.lieu_naissance)patch.lieu_naissance=x.lieu_naissance;
+   if(x.nom)patch.nom=x.nom;
+   if(x.prenoms)patch.prenoms=x.prenoms;
+   if(x.date_naissance)patch.date_naissance=x.date_naissance;
+   if(x.lieu_naissance)patch.lieu_naissance=x.lieu_naissance;
    if(!Object.keys(patch).length){already++;continue;}
    const {error:writeError}=await supabaseClient.from("eleves").update(patch).eq("id",x.id).eq("etablissement_id",activeSiteId);
    if(writeError){failed++;continue;}

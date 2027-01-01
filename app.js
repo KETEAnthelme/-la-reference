@@ -1405,6 +1405,7 @@ function educMasterPage(){
  const cls=db.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
  return pageShell("Synchronisation ÉDUCMASTER","Importer et exporter les notes du primaire et du collège à partir des modèles Excel reçus","Enregistrer les paramètres","saveEducMaster",`
  <div class="card"><div class="form-grid"><label>Adresse EducMaster primaire<input id="emPrimary" value="${esc(currentSite()?.educmaster_primaire_url||db.educmaster.primaryUrl)}" placeholder="Adresse officielle, facultatif"></label><label>Adresse EducMaster secondaire<input id="emSecondary" value="${esc(currentSite()?.educmaster_secondaire_url||db.educmaster.secondaryUrl)}" placeholder="Adresse officielle, facultatif"></label></div><button class="btn light" onclick="saveEducMaster()">Enregistrer les paramètres</button></div>
+ <div class="card" style="margin-top:14px;border:2px solid #1d4ed8"><h3>Mettre à jour les dossiers des apprenants depuis EducMaster</h3><p class="muted">Importez ici le fichier Excel général des apprenants (identité, numéro EducMaster, naissance, sexe, contacts, etc.). Les élèves déjà présents seront recherchés et leurs informations remplacées par celles du fichier. Un aperçu sera présenté avant toute modification.</p><label>Fichier général des apprenants (.xlsx)<input id="emIdentityFile" type="file" accept=".xlsx,.xls" onchange="previewEducMasterIdentities()"></label><div id="emIdentityPreview" style="margin-top:12px"></div><div class="button-row" style="margin-top:12px"><button class="btn primary" id="emIdentityApplyBtn" type="button" disabled onclick="applyEducMasterIdentities()">Mettre à jour les dossiers identifiés</button></div><p class="muted">La correspondance prioritaire se fait par numéro EducMaster. Les doublons et correspondances incertaines sont exclus et signalés. Seuls les champs présents dans le fichier et renseignés seront remplacés.</p></div>
  <div class="card" style="margin-top:14px"><h3>Importer un fichier de notes Excel</h3><p class="muted">Choisissez le niveau, la classe, la période et le fichier exporté depuis EducMaster. Le fichier est analysé avant tout enregistrement.</p>
  <div class="form-grid"><label>Niveau<select id="emLevel" onchange="educMasterLevelChanged()"><option value="primaire">Primaire</option><option value="college">Collège</option></select></label><label>Classe concernée<select id="emClass">${cls}</select></label><label>Période<select id="emPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label><label>Fichier Excel (.xlsx)<input id="emFile" type="file" accept=".xlsx,.xls" onchange="previewEducMasterImport()"></label></div>
  <div class="notice" id="emFormatHint">Primaire : feuilles Évaluation formative 1 et Évaluation sommative 1 à 3, avec Note obtenue et Note perfectionnement. Collège : une feuille par matière avec Moy. interro, Devoir 1 et Devoir 2.</div><div id="emPreview" style="margin-top:12px"></div><div class="button-row" style="margin-top:12px"><button class="btn primary" id="emExportTemplateBtn" disabled onclick="exportEducMasterTemplate()">Télécharger le fichier EDUCMASTER complété (.xlsx)</button></div><p class="muted">Le classeur importé est conservé. Automatisez chaque matière du collège avant de télécharger le fichier complété.</p>
@@ -1413,6 +1414,89 @@ function educMasterPage(){
 let emPendingImport=[];
 let emImportStats=null;
 function emNorm(v){return String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");}
+let emIdentityUpdates=[];
+function emIdentityDate(v){
+ if(v===null||v===undefined||v==="")return "";
+ if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);
+ if(typeof v==="number"&&v>10000&&v<100000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);return d.toISOString().slice(0,10);}
+ const s=String(v).trim();if(!s)return "";
+ const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+ const d=new Date(s);return !isNaN(d)?d.toISOString().slice(0,10):"";
+}
+function emIdentityHeaderMap(h){
+ const find=aliases=>h.findIndex(x=>aliases.includes(x));
+ return {
+  mat:find(["numeroeducmaster","matriculeeducmaster","numeroeducmater","educmasternumber","matricule"]),
+  nom:find(["nom","nomdefamille","lastname","surname"]),
+  pre:find(["prenoms","prenom","firstname","givenname"]),
+  birth:find(["datenaissance","datedenaissance","datebirth","birthdate"]),
+  place:find(["lieunaissance","lieudedenaissance","birthplace"]),
+  sex:find(["sexe","genre","sex","gender"]),
+  nationality:find(["nationalite","nationality"]),
+  address:find(["adresse","address","domicile"]),
+  phone:find(["telephone","telephoneparent","contact","phone","mobile"]),
+  email:find(["email","courriel","mail"])
+ };
+}
+async function previewEducMasterIdentities(){
+ const file=document.getElementById("emIdentityFile")?.files?.[0],host=document.getElementById("emIdentityPreview"),btn=document.getElementById("emIdentityApplyBtn");
+ emIdentityUpdates=[];if(btn)btn.disabled=true;if(!file)return;
+ if(!window.XLSX)return alert("Le lecteur Excel n’est pas chargé.");
+ if(!liveMode||!activeSiteId)return alert("Connectez-vous à l’établissement.");
+ try{
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true}),all=db.students.filter(x=>String(x.establishment||activeSiteId)===String(activeSiteId)&&!["ancien","exclu","transfere"].includes(String(x.status||"").toLowerCase()));
+  const byMat=new Map();for(const st of all){const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}}
+  const byName=new Map();for(const st of all){const k=emIdentity(st.lastName||"")+"|"+emIdentity(st.firstName||"");if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);}
+  const updates=new Map();let rowsSeen=0,unmatched=0,ambiguous=0,missingIdentityCols=false;
+  for(const sn of wb.SheetNames){
+   const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});if(!data.length)continue;
+   let headerRow=-1,map=null;
+   for(let i=0;i<Math.min(25,data.length);i++){const h=(data[i]||[]).map(emNorm),candidate=emIdentityHeaderMap(h);if(candidate.mat>=0&&(candidate.nom>=0||candidate.pre>=0)){headerRow=i;map=candidate;break;}}
+   if(headerRow<0)continue;
+   if(map.mat<0){missingIdentityCols=true;continue;}
+   for(let r=headerRow+1;r<data.length;r++){
+    const line=data[r]||[],mat=emMat(line[map.mat]);if(!mat)continue;rowsSeen++;
+    const ids=byMat.get(mat)||[];let st=null;
+    if(ids.length===1)st=ids[0];else if(ids.length>1){ambiguous++;continue;}
+    else{
+     const n=map.nom>=0?String(line[map.nom]??"").trim():"",p=map.pre>=0?String(line[map.pre]??"").trim():"",candidates=byName.get(emIdentity(n)+"|"+emIdentity(p))||[];
+     if(candidates.length===1)st=candidates[0];else if(candidates.length>1){ambiguous++;continue;}
+    }
+    if(!st){unmatched++;continue;}
+    const get=(ix)=>ix>=0?line[ix]:null,patch={id:st.id,numero_educmaster:mat};
+    const nom=get(map.nom),pre=get(map.pre),birth=get(map.birth),place=get(map.place),sex=get(map.sex),nat=get(map.nationality),addr=get(map.address),phone=get(map.phone),email=get(map.email);
+    if(nom!==null&&String(nom).trim())patch.nom=String(nom).trim();
+    if(pre!==null&&String(pre).trim())patch.prenoms=String(pre).trim();
+    if(birth!==null&&birth!==""){const d=emIdentityDate(birth);if(d)patch.date_naissance=d;}
+    if(place!==null&&String(place).trim())patch.lieu_naissance=String(place).trim();
+    if(sex!==null&&String(sex).trim())patch.sexe=String(sex).trim();
+    if(nat!==null&&String(nat).trim())patch.nationalite=String(nat).trim();
+    if(addr!==null&&String(addr).trim())patch.adresse=String(addr).trim();
+    if(phone!==null&&String(phone).trim())patch.telephone=String(phone).trim();
+    if(email!==null&&String(email).trim())patch.email=String(email).trim();
+    updates.set(String(st.id),patch);
+   }
+  }
+  emIdentityUpdates=[...updates.values()];
+  host.innerHTML='<div class="cards">'+stat("Lignes analysées",rowsSeen)+stat("Dossiers identifiés",emIdentityUpdates.length)+stat("Non retrouvés",unmatched)+stat("Ambigus / doublons",ambiguous)+'</div><div class="notice">Les informations seront remplacées uniquement pour les élèves identifiés. Les champs absents ou vides du fichier ne seront pas effacés. Vérifiez les résultats avant de confirmer.</div><div class="table-wrap"><table class="table"><thead><tr><th>Élève trouvé</th><th>N° EducMaster</th><th>Nom importé</th><th>Prénoms importés</th><th>Date naissance</th><th>Lieu naissance</th></tr></thead><tbody>'+emIdentityUpdates.slice(0,100).map(x=>{const st=db.students.find(s=>String(s.id)===String(x.id));return '<tr><td>'+esc(st?.name||"")+'</td><td>'+esc(x.numero_educmaster||"")+'</td><td>'+esc(x.nom||st?.lastName||"")+'</td><td>'+esc(x.prenoms||st?.firstName||"")+'</td><td>'+esc(x.date_naissance||st?.birthDate||"")+'</td><td>'+esc(x.lieu_naissance||st?.birthPlace||"")+'</td></tr>'}).join("")+'</tbody></table></div>'+(emIdentityUpdates.length>100?'<p class="muted">Aperçu limité aux 100 premières lignes.</p>':"")+(missingIdentityCols?'<p class="notice">Certaines feuilles ne comportent pas les colonnes attendues et ont été ignorées.</p>':"");
+  if(btn)btn.disabled=!emIdentityUpdates.length;
+ }catch(e){emIdentityUpdates=[];if(host)host.innerHTML='<div class="notice">Lecture impossible : '+esc(e.message||e)+'</div>';}
+}
+async function applyEducMasterIdentities(){
+ if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connexion à l’établissement requise.");
+ if(!emIdentityUpdates.length)return alert("Aucun dossier identifié à mettre à jour.");
+ if(!confirm("Confirmez-vous la mise à jour de "+emIdentityUpdates.length+" dossier(s) ? Les noms, prénoms et autres champs présents dans le fichier remplaceront les valeurs actuelles pour les élèves identifiés."))return;
+ let saved=0,failed=0;
+ for(const x of emIdentityUpdates){
+  const patch={...x};delete patch.id;
+  const {error}=await supabaseClient.from("eleves").update(patch).eq("id",x.id).eq("etablissement_id",activeSiteId);
+  if(error)failed++;else saved++;
+ }
+ await loadLiveData();
+ const host=document.getElementById("emIdentityPreview");if(host)host.innerHTML='<div class="notice">Mise à jour terminée : '+saved+' dossier(s) actualisé(s), '+failed+' erreur(s). Les informations sont maintenant dans les dossiers des apprenants.</div>';
+ const btn=document.getElementById("emIdentityApplyBtn");if(btn)btn.disabled=true;emIdentityUpdates=[];
+}
+
 function emIdentity(v){return String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
 function emMat(v){return String(v??"").replace(/^'+/,"").replace(/\s/g,"").trim();}
 function emNumber(v){if(v===null||v===undefined||v==="")return null;const n=Number(String(v).replace(",",".").trim());return Number.isFinite(n)?n:null;}

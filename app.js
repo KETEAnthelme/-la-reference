@@ -851,8 +851,11 @@ async function importEducmasterCatalogue(){
    const {data:current,error:readError}=await supabaseClient.from("eleves").select("id,numero_educmaster").eq("id",Number(st.id)).eq("etablissement_id",activeSiteId).maybeSingle();
    if(readError||!current){failed++;continue;}
    const existing=String(current.numero_educmaster||"").trim(),incoming=String(c.numero_educmaster||"").trim();
-   if(existing&&existing!==incoming){conflicts++;continue;}
-   if(!existing){
+   if(!incoming){failed++;continue;}
+   const {data:owner,error:ownerError}=await supabaseClient.from("eleves").select("id").eq("numero_educmaster",incoming).neq("id",Number(st.id)).limit(1);
+   if(ownerError){failed++;continue;}
+   if(owner?.length){conflicts++;continue;}
+   if(existing!==incoming){
     const {error:saveError}=await supabaseClient.from("eleves").update({numero_educmaster:incoming}).eq("id",Number(st.id)).eq("etablissement_id",activeSiteId);
     if(saveError){failed++;continue;}
    }
@@ -1473,8 +1476,12 @@ async function previewEducMasterIdentities(){
      const n=map.nom>=0?String(line[map.nom]??"").trim():"",p=map.pre>=0?String(line[map.pre]??"").trim():"";
      let candidates=byName.get(emIdentity(n)+"|"+emIdentity(p))||[];
      if(!candidates.length)candidates=partialNameMatches(n,p);
-     if(candidates.length===1){st=candidates[0];const currentMat=emMat(st.educmasterId);if(currentMat&&currentMat!==mat){ambiguous++;continue;}}
+     if(candidates.length===1)st=candidates[0];
      else if(candidates.length>1){ambiguous++;continue;}
+    }
+    if(st){
+     const already=byMat.get(mat)||[];
+     if(already.some(other=>String(other.id)!==String(st.id))){ambiguous++;continue;}
     }
     if(!st){unmatched++;continue;}
     const get=(ix)=>ix>=0?line[ix]:null,patch={id:st.id,numero_educmaster:mat};

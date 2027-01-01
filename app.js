@@ -1918,7 +1918,7 @@ async function login(){
    const nom=val("loginUser").trim(),prenom=val("loginFirstName").trim(),password=val("loginPass"),telephone=val("loginParentPhone")?.trim()||"";
    if(!password||!nom||(!isParent&&!prenom))throw new Error(isParent?"Saisissez le nom de l'enfant et son numéro EDUCMASTER. Le prénom est facultatif.":"Saisissez votre nom, votre prénom et votre mot de passe.");
    const {data,error}=await supabaseClient.functions.invoke("login-by-name",{body:isParent?{role:"parent",eleve_nom:nom,eleve_prenom:prenom,numero_educmaster:password,password}:{nom,prenom,password,role:selectedRole}});
-   if(error||data?.error)throw new Error(data?.error||error?.message||"Connexion impossible.");
+   if(error||data?.error){let detail=data?.error||"";try{const response=error?.context;if(response&&typeof response.json==="function"){const body=await response.clone().json();detail=body?.error||body?.message||detail;}}catch{}throw new Error(detail||error?.message||"Connexion impossible.");}
    mustChangePassword=data.must_change_password===true;
    const {error:sessionError}=await supabaseClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});if(sessionError)throw sessionError;
   }

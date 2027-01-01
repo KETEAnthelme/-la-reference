@@ -844,14 +844,28 @@ async function importEducmasterCatalogue(){
   for(let i=0;i<rows.length;i+=100){const {error}=await supabaseClient.from("referentiel_educmaster").upsert(rows.slice(i,i+100),{onConflict:"numero_educmaster"});if(error)throw error;}
   const {data,error}=await supabaseClient.from("referentiel_educmaster").select("numero_educmaster,nom,prenoms,sexe,date_naissance,lieu_naissance,promotions,annees_scolaires").order("nom").limit(1000);if(error)throw error;
   liveEducmasterCatalog=data||[];
-  // Link only unambiguous exact name + first-name + birth-date matches to existing student files.
-  let linked=0;
+  // Relier uniquement les correspondances uniques et enregistrer le numéro dans le dossier principal de l'élève.
+  const norm=v=>String(v??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().toLocaleUpperCase("fr").replace(/\\s+/g," ");
+  let linked=0,conflicts=0,ambiguous=0,failed=0;
   for(const c of liveEducmasterCatalog){
-   const matches=db.students.filter(st=>String(st.name||"").trim().toLocaleLowerCase("fr")===String(c.nom+" "+c.prenoms).trim().toLocaleLowerCase("fr") || (String(st.name||"").trim().toLocaleLowerCase("fr")===(c.nom+" "+c.prenoms).trim().toLocaleLowerCase("fr")));
+   const full=norm(c.nom+" "+c.prenoms);
+   const matches=db.students.filter(st=>norm(st.name||[st.lastName,st.firstName].filter(Boolean).join(" "))===full);
    const exact=matches.filter(st=>!st.birthDate||!c.date_naissance||String(st.birthDate).slice(0,10)===String(c.date_naissance).slice(0,10));
-   if(exact.length===1){const st=exact[0];const {error:uerr}=await supabaseClient.from("referentiel_educmaster").update({linked_eleve_id:Number(st.id)}).eq("numero_educmaster",c.numero_educmaster);if(!uerr)linked++;}
+   if(exact.length!==1){if(exact.length>1)ambiguous++;continue;}
+   const st=exact[0];
+   const {data:current,error:readError}=await supabaseClient.from("eleves").select("id,numero_educmaster").eq("id",Number(st.id)).eq("etablissement_id",activeSiteId).maybeSingle();
+   if(readError||!current){failed++;continue;}
+   const existing=String(current.numero_educmaster||"").trim(),incoming=String(c.numero_educmaster||"").trim();
+   if(existing&&existing!==incoming){conflicts++;continue;}
+   if(!existing){
+    const {error:saveError}=await supabaseClient.from("eleves").update({numero_educmaster:incoming}).eq("id",Number(st.id)).eq("etablissement_id",activeSiteId);
+    if(saveError){failed++;continue;}
+   }
+   const {error:linkError}=await supabaseClient.from("referentiel_educmaster").update({linked_eleve_id:Number(st.id)}).eq("numero_educmaster",incoming);
+   if(linkError)failed++;else linked++;
   }
-  alert("Importation terminée : "+liveEducmasterCatalog.length+" élèves du catalogue enregistrés. "+linked+" correspondances exactes liées aux dossiers existants. Les autres seront proposés lors de l'inscription.");
+  await loadLiveData();
+  alert("Importation terminée : "+liveEducmasterCatalog.length+" références chargées. "+linked+" dossiers élèves reliés et numéros enregistrés dans leur dossier principal. "+conflicts+" conflit(s) protégés, "+ambiguous+" correspondance(s) ambiguë(s), "+failed+" erreur(s).");
  }catch(e){alert("Importation non terminée : "+(e?.message||e));}
 }
 function applyEducmasterCatalog(numero){

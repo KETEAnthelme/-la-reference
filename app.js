@@ -1447,6 +1447,8 @@ async function previewEducMasterIdentities(){
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true}),all=db.students.filter(x=>String(x.establishment||activeSiteId)===String(activeSiteId)&&!["ancien","exclu","transfere"].includes(String(x.status||"").toLowerCase()));
   const byMat=new Map();for(const st of all){const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}}
   const byName=new Map();for(const st of all){const k=emIdentity(st.lastName||"")+"|"+emIdentity(st.firstName||"");if(!byName.has(k))byName.set(k,[]);byName.get(k).push(st);}
+  const bySurname=new Map();for(const st of all){const k=emIdentity(st.lastName||"");if(k){if(!bySurname.has(k))bySurname.set(k,[]);bySurname.get(k).push(st);}}
+  const partialNameMatches=(nom,prenoms)=>{const surname=emIdentity(nom),fullGiven=emIdentity(prenoms),tokens=String(fullGiven).match(/[A-Z0-9]+/g)||[];if(!surname||!tokens.length)return [];return (bySurname.get(surname)||[]).filter(st=>{const known=String(emIdentity(st.firstName||"")).match(/[A-Z0-9]+/g)||[];return known.length>0&&known.every(t=>tokens.includes(t));});};
   const updates=new Map();let rowsSeen=0,unmatched=0,ambiguous=0,missingIdentityCols=false;
   for(const sn of wb.SheetNames){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});if(!data.length)continue;
@@ -1459,7 +1461,9 @@ async function previewEducMasterIdentities(){
     const ids=byMat.get(mat)||[];let st=null;
     if(ids.length===1)st=ids[0];else if(ids.length>1){ambiguous++;continue;}
     else{
-     const n=map.nom>=0?String(line[map.nom]??"").trim():"",p=map.pre>=0?String(line[map.pre]??"").trim():"",candidates=byName.get(emIdentity(n)+"|"+emIdentity(p))||[];
+     const n=map.nom>=0?String(line[map.nom]??"").trim():"",p=map.pre>=0?String(line[map.pre]??"").trim():"";
+     let candidates=byName.get(emIdentity(n)+"|"+emIdentity(p))||[];
+     if(!candidates.length)candidates=partialNameMatches(n,p);
      if(candidates.length===1){st=candidates[0];const currentMat=emMat(st.educmasterId);if(currentMat&&currentMat!==mat){ambiguous++;continue;}}
      else if(candidates.length>1){ambiguous++;continue;}
     }

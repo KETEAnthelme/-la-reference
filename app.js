@@ -1465,7 +1465,7 @@ function rebuildEmTemplateRows(){
  }
  emSelectedSheets=emSheetSourceMeta.filter(x=>emSheetMappings[x.name]&&emProcessedSheets.has(x.name)).map(x=>x.name);
  const usable=emSheetSourceMeta.filter(x=>!x.missing.length);
- const readySheets=usable.filter(x=>!!emSheetMappings[x.name]&&emProcessedSheets.has(x.name));
+ const readySheets=usable.filter(x=>emProcessedSheets.has(x.name)&&(x.isPrimary?Object.keys(emPrimaryMappings[x.name]||{}).length>0:!!emSheetMappings[x.name]));
  const b=document.getElementById("emExportTemplateBtn");if(b)b.disabled=!emTemplateWorkbook||readySheets.length===0;
  const count=document.getElementById("emMappedCount");if(count)count.textContent=emSelectedSheets.length+" matière(s) automatisée(s) sur "+usable.length+".";
 }
@@ -1506,6 +1506,32 @@ async function emAutomateCurrentSubject(){
   else for(const v of x.notes)emWriteCell(ws,x.learner.row,v.col,v.note??"",v.note!==undefined&&v.note!==null&&v.note!=="");
  }
  emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();alert(matter.nom+" : "+filled+" note(s) insérée(s), "+empty+" case(s) vide(s).");
+}
+function emSavePrimaryMappings(){
+ const sh=emSheetSourceMeta.find(x=>x.name===emCurrentSheet);if(!sh?.isPrimary)return;
+ emPrimaryMappings[sh.name]={};
+ document.querySelectorAll(".emPrimarySubject").forEach(el=>{if(el.value)emPrimaryMappings[sh.name][el.dataset.subject]=el.value;});
+ sh.subjects.forEach(sub=>{if(!emPrimaryMappings[sh.name][sub.name]){const found=emFindSubject(sub.name);if(found)emPrimaryMappings[sh.name][sub.name]=String(found.id);}});
+ rebuildEmTemplateRows();alert("Correspondances enregistrées pour "+sh.name+".");
+}
+function emFindPrimaryGrade(studentId,subjectId,period,yearId,evaluation,kind){
+ const ev=emNorm(evaluation),wanted=kind==="note"?"noteobtenue":"perfectionnement";
+ const found=db.grades.find(g=>String(g.studentId)===String(studentId)&&String(g.matterId)===String(subjectId)&&String(g.period||"")===String(period||"")&&String(g.yearId||"")===String(yearId||"")&&emNorm(g.type).includes(ev)&&emNorm(g.type).includes(wanted));
+ return found?.note;
+}
+async function emAutomatePrimaryEvaluation(){
+ const sh=emSheetSourceMeta.find(x=>x.name===emCurrentSheet);if(!sh?.isPrimary)return alert("Choisissez une feuille d’évaluation du primaire.");
+ if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connexion à l’établissement requise.");
+ emSavePrimaryMappings();
+ const mappings=emPrimaryMappings[sh.name]||{},usable=sh.subjects.filter(x=>mappings[x.name]);
+ if(!usable.length)return alert("Associez au moins une matière EDUCMASTER à une matière LA RÉFÉRENCE.");
+ const period=emTemplateMeta.period,year=emTemplateMeta.yearId,rows=[];
+ for(const learner of sh.learners){const st=learner.studentId?db.students.find(x=>String(x.id)===String(learner.studentId)):null;for(const sub of usable){const subjectId=mappings[sub.name],note=st?emFindPrimaryGrade(st.id,subjectId,period,year,sh.name,"note"):null,perf=st&&sub.perfCol>=0?emFindPrimaryGrade(st.id,subjectId,period,year,sh.name,"perf"):null;rows.push({learner,st,sub,note,perf});}}
+ const filled=rows.reduce((n,x)=>n+(x.note!==undefined&&x.note!==null&&x.note!==""?1:0)+(x.sub.perfCol>=0&&x.perf!==undefined&&x.perf!==null&&x.perf!==""?1:0),0);
+ if(!confirm("Remplir "+sh.name+" avec les notes déjà enregistrées dans LA RÉFÉRENCE ? "+filled+" valeur(s) seront insérées. Les élèves non identifiés resteront inchangés."))return;
+ const ws=emTemplateWorkbook.Sheets[sh.name];
+ for(const x of rows){if(!x.st)continue;emWriteCell(ws,x.learner.row,0,x.st.educmasterId||x.learner.mat||"",false);emWriteCell(ws,x.learner.row,1,x.st.lastName||x.st.name||x.learner.nom||"",false);emWriteCell(ws,x.learner.row,2,x.st.firstName||x.learner.pre||"",false);emWriteCell(ws,x.learner.row,x.sub.noteCol,x.note??"",x.note!==undefined&&x.note!==null&&x.note!=="");if(x.sub.perfCol>=0)emWriteCell(ws,x.learner.row,x.sub.perfCol,x.perf??"",x.perf!==undefined&&x.perf!==null&&x.perf!=="");}
+ emProcessedSheets.add(sh.name);rebuildEmTemplateRows();emRenderSelectedSheet();alert(sh.name+" : "+filled+" valeur(s) de notes insérée(s).");
 }
 async function updateEmSheetSubject(select){emSetCurrentSubject(select.value);}
 async function previewEducMasterImport(){

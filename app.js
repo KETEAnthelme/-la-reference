@@ -426,9 +426,41 @@ async function schoolDocBlob(){var st=schoolDocState,ns="http://schemas.openxmlf
 async function schoolDocSaveCurrent(){if(!schoolDocCanManage())return alert("Droits insuffisants.");var blob=await schoolDocBlob(),p=schoolDocPaths(schoolDocState.kind),r=await supabaseClient.storage.from("school-word-models").upload(p.current,blob,{upsert:true,contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});document.getElementById("schoolDocEditorStatus").textContent=r.error?"Erreur : "+r.error.message:"Modifications enregistrées.";}
 async function schoolDocReset(){var p=schoolDocPaths(document.getElementById("schoolDocKind").value),b=supabaseClient.storage.from("school-word-models"),r=await b.download(p.original);if(r.error)return alert(r.error.message);await b.upload(p.current,r.data,{upsert:true});await schoolDocLoad();}
 async function schoolDocDownload(format){var blob=await schoolDocBlob(),name=SCHOOL_DOCS[schoolDocState.kind].file.replace(".docx","-modifie");if(format==="docx"){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name+".docx";a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},2000);return;}if(!window.docx){alert("Téléchargez le Word puis ouvrez-le dans Word ou LibreOffice pour enregistrer en PDF.");return;}var frame=document.createElement("iframe");frame.style.cssText="position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;background:#fff;z-index:2147483647";document.body.append(frame);var d=frame.contentDocument;d.open();d.write("<!doctype html><html><head><meta charset=utf-8><style>@page{size:A4;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}.docx-wrapper{background:#fff!important;padding:0!important}.docx{margin:0 auto!important;box-shadow:none!important;page-break-after:always;break-after:page}.docx:last-child{page-break-after:auto;break-after:auto}@media print{html,body{width:auto!important;height:auto!important}.docx-wrapper{padding:0!important}.docx{margin:0 auto!important;box-shadow:none!important}}</style></head><body></body></html>");d.close();try{await window.docx.renderAsync(await blob.arrayBuffer(),d.body,undefined,{inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,ignoreLastRenderedPageBreak:false});await new Promise(function(resolve){frame.contentWindow.requestAnimationFrame(function(){frame.contentWindow.requestAnimationFrame(resolve);});});frame.contentWindow.focus();frame.contentWindow.print();}catch(e){frame.remove();alert("Impossible de préparer l’impression A4 : "+(e.message||e));return;}frame.addEventListener("afterprint",function(){frame.remove();},{once:true});setTimeout(function(){if(frame.isConnected)frame.remove();},60000);}
+
+function annualWorkbookPanel(){return '<div class="card" style="margin-bottom:16px"><h3>Rapport de fin d’année — canevas officiel Excel</h3><p class="muted">Sélectionnez le canevas Excel original. La plateforme conserve les 15 feuilles, la mise en forme, les formules et les paramètres d’impression. Les listes de passage et de redoublement sont alimentées avec les moyennes réellement enregistrées. Les autres rubriques restent intactes lorsqu’elles nécessitent des informations administratives non saisies dans la plateforme.</p><label>Fichier canevas Excel (.xlsx)<input id="annualWorkbookFile" type="file" accept=".xlsx"></label><div class="button-row" style="margin-top:12px"><button class="btn primary" onclick="exportAnnualWorkbook()">Remplir et télécharger le rapport annuel</button></div><p class="muted" id="annualWorkbookStatus" aria-live="polite"></p></div>';}
+function annualClassKey(name){const n=String(name||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]/g,"");if(/^(6|six)/.test(n))return "6";if(/^(5|cinq)/.test(n))return "5";if(/^(4|quatre)/.test(n))return "4";if(/^(3|trois)/.test(n))return "3";if(/^(2|seconde)/.test(n))return "2";if(/^(1|premiere)/.test(n))return "1";if(/^(tle|terminale|t)/.test(n))return "T";return null;}
+function annualStudentResult(st){const t=["1er trimestre","2e trimestre","3e trimestre"].map(p=>studentPeriodAverage(st.id,p));const complete=t.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)));return {t,annual:complete?(2*Number(t[2])+((Number(t[0])+Number(t[1]))/2))/3:null};}
+async function exportAnnualWorkbook(){
+ const input=document.getElementById("annualWorkbookFile"),status=document.getElementById("annualWorkbookStatus"),file=input?.files?.[0];
+ if(!file){status.textContent="Choisissez d’abord le canevas Excel original.";return;}
+ if(!window.ExcelJS){status.textContent="Le module Excel n’a pas été chargé. Actualisez la page et réessayez.";return;}
+ status.textContent="Lecture du canevas et calcul des moyennes…";
+ try{
+  const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());
+  const classes=[["6",7,13],["5",26,32],["4",45,51],["3",64,83],["2",89,101],["1",107,119],["T",125,135]];
+  const students=db.students.filter(st=>st.status!=="ancien"&&st.status!=="exclu"&&st.status!=="abandonne");
+  const data=students.map(st=>({st,...annualStudentResult(st)})).filter(x=>x.annual!==null);
+  const className=st=>String(st.class||db.classes.find(c=>Number(c.id)===Number(st.classId))?.name||"");
+  const fillList=(sheetName,passed)=>{
+   const sh=wb.getWorksheet(sheetName);if(!sh)return;
+   for(const [key,start,end] of classes){
+    const group=data.filter(x=>annualClassKey(className(x.st))===key&&(x.annual>=10)===passed).sort((a,b)=>b.annual-a.annual||String(a.st.name).localeCompare(String(b.st.name),"fr"));
+    const [sexM,sexF]=[group.filter(x=>String(x.st.sex||"").toLowerCase().startsWith("m")).length,group.filter(x=>String(x.st.sex||"").toLowerCase().startsWith("f")).length];
+    const titleRow=start-3;const label=sh.getCell(titleRow,1);if(key==="6"||key==="5"||key==="4"||key==="3"||key==="2"||key==="1"||key==="T"){const current=String(label.value||"");if(current.startsWith("CLASSE:"))label.value=current;}
+    sh.getCell(start-1,7).value="G="+sexM;sh.getCell(start,7).value="F="+sexF;sh.getCell(start+1,7).value="T="+group.length;
+    for(let r=start;r<=end;r++)for(let c=1;c<=8;c++){const cell=sh.getCell(r,c);if(r>=start+3)cell.value=null;}
+    group.slice(0,end-(start+3)+1).forEach((x,i)=>{const r=start+3+i;sh.getCell(r,1).value=i+1;sh.getCell(r,2).value=x.st.name||"";sh.getCell(r,3).value=x.st.sex||"";x.t.forEach((v,j)=>sh.getCell(r,4+j).value=Number(v.toFixed(2)));sh.getCell(r,7).value=Number(x.annual.toFixed(2));sh.getCell(r,8).value=passed?"Proposé au passage":"Proposé au redoublement";});
+   }
+  };
+  fillList("PASSAGES",true);fillList("REDOUBLEMENT",false);
+  for(const sh of [wb.getWorksheet("PASSAGES"),wb.getWorksheet("REDOUBLEMENT")])if(sh){const c=sh.getCell(1,1);if(c.value)c.value=String(c.value).replace(/2025-2026/g,currentSchoolYear());}
+  const blob=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="RAPPORT_FIN_ANNEE_LA_REFERENCE_"+String(currentSchoolYear()).replace(/[^0-9-]/g,"_")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  status.textContent="Fichier généré. Les deux listes nominatives utilisent les moyennes complètes et le seuil de 10,00/20. Les autres feuilles originales sont conservées sans modification.";
+ }catch(e){console.error(e);status.textContent="Échec du remplissage : "+(e?.message||String(e));}
+}
 function classEditionPage(){
  const opts=classSelectOptions();
- return pageShell('Édition par classe','Préparer et imprimer les documents scolaires d’une classe sur papier A4','Imprimer le document individuel choisi (PDF)',"downloadAdminStudentDocument('pdf')",`${schoolDocsPanel()}<div class="card" style="margin-bottom:16px">
+ return pageShell('Édition par classe','Préparer et imprimer les documents scolaires d’une classe sur papier A4','Imprimer le document individuel choisi (PDF)',"downloadAdminStudentDocument('pdf')",`${annualWorkbookPanel()}${schoolDocsPanel()}<div class="card" style="margin-bottom:16px">
  <h3>Documents individuels de l’apprenant</h3>
  <p class="muted">Choisissez d’abord la classe, puis l’élève. Son identité et son numéro EDUCMASTER seront récupérés automatiquement depuis son dossier.</p>
  <div class="form-grid">

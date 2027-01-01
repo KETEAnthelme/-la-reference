@@ -393,7 +393,7 @@ function bulletinClassAnalysis(classId,yearId,period){
  }).filter(x=>x.avg!==null).sort((a,b)=>b.avg-a.avg||String(a.st.name).localeCompare(String(b.st.name),'fr'));
  pupilRows.forEach((x,i)=>{x.rank=i+1;});
  const means=pupilRows.map(x=>x.avg);
- return {students,subjectRows,pupilRows,effectif:allStudents.length,assessed:pupilRows.length,pass:pupilRows.filter(x=>x.avg>=10).length,fail:pupilRows.filter(x=>x.avg<10).length,classMean:means.length?means.reduce((a,b)=>a+b,0)/means.length:null,high:means.length?Math.max(...means):null,low:means.length?Math.min(...means):null};
+ return {students,subjectRows,pupilRows,effectif:students.length,assessed:pupilRows.length,pass:pupilRows.filter(x=>x.avg>=10).length,fail:pupilRows.filter(x=>x.avg<10).length,classMean:means.length?means.reduce((a,b)=>a+b,0)/means.length:null,high:means.length?Math.max(...means):null,low:means.length?Math.min(...means):null};
 }
 function bulletinSelection(){
  const classId=Number(val('bulletinClass')),yearId=Number(val('bulletinYear')),period=val('bulletinPeriod'),cls=db.classes.find(c=>Number(c.id)===classId);
@@ -439,7 +439,7 @@ async function printClassBulletins(mode='class'){
  printWindow.document.close();
  const girls=allStudents.filter(s=>/^(f|féminin|female)/i.test(String(s.sex||'').trim())).length;
  const boys=allStudents.filter(s=>/^(m|masculin|male|garçon)/i.test(String(s.sex||'').trim())).length;
- const btns=[...document.querySelectorAll('button[onclick*="printClassBulletins"]')];btns.forEach(btn=>{btn.disabled=true;});
+ const btns=[...document.querySelectorAll('button[onclick*="printClassBulletins"]')],btn=btns.find(x=>x.getAttribute('onclick')?.includes("'"+mode+"'"))||null;btns.forEach(x=>{x.disabled=true;});
  try{
   const prepared=students.map(st=>{
    const ns=db.grades.filter(g=>Number(g.studentId)===Number(st.id)&&g.period===bulletinPeriodValue&&Number(g.yearId)===yearId);
@@ -528,7 +528,7 @@ async function printClassBulletins(mode='class'){
   w.document.close();
   setTimeout(()=>{try{w.focus();w.print();}catch(printError){notifyError('Impression des bulletins',printError);}finally{setTimeout(()=>printFrame.remove(),1500);}},700);
   // Impression lancée : aucune notification externe n'est nécessaire ici.
- }catch(e){notifyError('Impression des bulletins',e)}finally{if(btn){btn.disabled=false;btn.textContent='Imprimer les bulletins'}}
+ }catch(e){notifyError('Impression des bulletins',e)}finally{btns.forEach(x=>{x.disabled=false;});}
 }
 function cardsPage(){const years=['2026-2027','2027-2028','2025-2026'];return pageShell('Cartes scolaires','Cartes individuelles ou par classe, avec photo et impression A4','Imprimer les cartes','printClassCards()',`<div class="card"><div class="form-grid"><label>Classe<select id="cardClass">${classSelectOptions()}</select></label><label>Apprenant (facultatif)<select id="cardStudent"><option value="">Toute la classe</option>${db.students.map(s=>`<option value="${s.id}">${esc(s.name)} · ${esc(s.class||'')}</option>`).join('')}</select></label><label>Année scolaire<input id="cardYear" value="${esc(currentSchoolYear())}"></label></div><p class="muted">Les cartes utilisent les photos, matricules et numéros ÉducMaster réellement enregistrés. Les champs absents restent indiqués par un tiret.</p></div>`);}
 function currentSchoolYear(){const selected=liveYears.find(y=>String(y.id)===String(selectedSchoolYearId));if(selected)return selected.libelle;const active=liveYears.find(y=>y.active)||liveYears[0];if(active)return active.libelle;const d=new Date(),y=d.getFullYear();return d.getMonth()>=8?`${y}-${y+1}`:`${y-1}-${y}`;}

@@ -429,6 +429,10 @@ async function printClassBulletins(mode='class'){
  if(!students.length)return alert(mode==='student'?'L’apprenant choisi ne figure pas dans cette classe.':'Aucun élève dans cette classe.');
  const site=currentSite(); if(!site)return alert('Établissement actif introuvable.');
  const orientation=window.prompt('Orientation du bulletin : saisissez P pour Portrait ou L pour Paysage.','P');if(orientation===null)return;const landscape=/^l/i.test(String(orientation).trim());
+ const printWindow=window.open('','_blank');
+ if(!printWindow){alert('Le navigateur bloque la fenêtre d’impression. Autorisez les fenêtres pop-up pour gsplareference.com puis réessayez.');return;}
+ printWindow.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Préparation du bulletin</title></head><body style="font-family:Arial;padding:30px">Préparation du bulletin en cours…</body></html>');
+ printWindow.document.close();
  const girls=allStudents.filter(s=>/^(f|féminin|female)/i.test(String(s.sex||'').trim())).length;
  const boys=allStudents.filter(s=>/^(m|masculin|male|garçon)/i.test(String(s.sex||'').trim())).length;
  const btns=[...document.querySelectorAll('button[onclick*="printClassBulletins"]')];btns.forEach(btn=>{btn.disabled=true;});
@@ -506,7 +510,8 @@ async function printClassBulletins(mode='class'){
      <div class="rightcol"><div class="assessment"><b>Bilan scientifique</b><table class="group-balance"><tr><th>Total points</th><th>Total coef.</th><th>Moyenne</th></tr><tr><td>${fmt(itemScientific.points)}</td><td>${fmt(itemScientific.coef)}</td><td>${fmt(itemScientific.mean)}</td></tr></table><b>Bilan littéraire</b><table class="group-balance"><tr><th>Total points</th><th>Total coef.</th><th>Moyenne</th></tr><tr><td>${fmt(itemLiterary.points)}</td><td>${fmt(itemLiterary.coef)}</td><td>${fmt(itemLiterary.mean)}</td></tr></table></div><div class="signature"><b><u>Signature et cachet<br>Directeur</u></b><strong>Germain Maxime ATTOLOU</strong></div></div></div>
     <footer class="page-foot"><span>Date d’impression : ${new Date().toLocaleDateString('fr-FR')}</span><span>Copyright GSR</span></footer></section>`;
   }).join('');
-  const w=window.open('','_blank'); if(!w)throw new Error('Autorisez les fenêtres contextuelles pour imprimer les bulletins.');
+  const w=printWindow;
+  w.document.open();
   w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bulletins ${esc(cls.name)}</title><style>
    @page{size:A4 ${landscape?'landscape':'portrait'};margin:7mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Arial,sans-serif}.sheet{width:${landscape?'283mm':'196mm'};height:${landscape?'196mm':'283mm'};margin:0 auto;position:relative;padding:0 2mm 13mm;overflow:hidden;page-break-after:always;break-after:page;font-size:${landscape?'8pt':'9pt'}}
    .school-head{height:${landscape?'19mm':'24mm'};display:grid;grid-template-columns:25mm 1fr 25mm;align-items:center;text-align:center}.school-logo{object-fit:contain;display:block;margin:auto}.left-logo{width:24mm;height:20mm}.right-logo{width:19mm;height:22mm}.school-title{font-family:Georgia,serif;font-size:8pt;line-height:1.2;font-weight:bold}.school-title small{font-size:7pt}

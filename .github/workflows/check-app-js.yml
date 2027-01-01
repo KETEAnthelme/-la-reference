@@ -1,0 +1,24 @@
+name: Check LA REFERENCE JavaScript syntax
+
+on:
+  push:
+    branches:
+      - educmaster-multi-feuilles
+    paths:
+      - "app.js"
+      - ".github/workflows/check-app-js.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check app.js syntax
+        run: node --check app.js

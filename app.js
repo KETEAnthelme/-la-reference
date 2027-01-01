@@ -1460,7 +1460,8 @@ async function previewEducMasterIdentities(){
     if(ids.length===1)st=ids[0];else if(ids.length>1){ambiguous++;continue;}
     else{
      const n=map.nom>=0?String(line[map.nom]??"").trim():"",p=map.pre>=0?String(line[map.pre]??"").trim():"",candidates=byName.get(emIdentity(n)+"|"+emIdentity(p))||[];
-     if(candidates.length===1)st=candidates[0];else if(candidates.length>1){ambiguous++;continue;}
+     if(candidates.length===1){st=candidates[0];const currentMat=emMat(st.educmasterId);if(currentMat&&currentMat!==mat){ambiguous++;continue;}}
+     else if(candidates.length>1){ambiguous++;continue;}
     }
     if(!st){unmatched++;continue;}
     const get=(ix)=>ix>=0?line[ix]:null,patch={id:st.id,numero_educmaster:mat};

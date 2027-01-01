@@ -1,0 +1,42 @@
+{
+  "name": "ag-la-reference-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Application de bureau connectée AG.LA RÉFÉRENCE",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "34.5.8",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "bj.gsplareference.desktop",
+    "productName": "AG.LA REFERENCE",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AG.LA RÉFÉRENCE"
+    }
+  }
+}

@@ -503,8 +503,37 @@ function downloadAdminStudentDocument(format){
  }
  if(!selectedStudents.length)return alert('Aucun apprenant actif dans cette classe.');
  const labels={convocation:'Convocation des parents',certificate:'Certificat de scolarité',absence:'Fiche de justification d’absence'};
- const pages=selectedStudents.map(st=>'<section class="document-page">'+adminStudentDocumentHtml(st,kind)+'</section>').join('');
- const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${labels[kind]}</title><style>@page{size:A4;margin:8mm}html,body{margin:0;padding:0;font-family:Arial,sans-serif;color:#172033}.document-page{box-sizing:border-box;width:100%;page-break-inside:avoid;break-inside:avoid;page-break-after:always;break-after:page;padding:0;font-size:8.4pt;line-height:1.12}.document-page:last-child{page-break-after:auto;break-after:auto}.document-page p{margin:2.5px 0}.document-page h2{font-size:12pt;margin:5px 0}.document-page h3{font-size:9pt;margin:4px 0}.document-page hr{margin:4px 0}.document-page table{font-size:8pt}.document-page div{font-size:8.4pt!important;line-height:1.12!important}</style></head><body>${pages}</body></html>`;
+ const pages=selectedStudents.map(st=>'<section class="document-page '+kind+'">'+adminStudentDocumentHtml(st,kind)+'</section>').join('');
+ const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${labels[kind]}</title><style>
+@page{size:A4 portrait;margin:0}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{margin:0;padding:0;font-family:"Times New Roman",serif;color:#111}
+.document-page{width:210mm;height:297mm;min-height:297mm;max-height:297mm;overflow:hidden;box-sizing:border-box;padding:17mm 15mm 15mm;page-break-after:always;break-after:page;background:#fff;font-size:12pt;line-height:1.38}
+.document-page:last-child{page-break-after:auto;break-after:auto}
+.document-page p{margin:0 0 11pt}
+.document-page h2{font-size:14pt;margin:18pt 0 12pt}
+.document-page h3{font-size:11pt;margin:13pt 0 5pt}
+.document-page hr{margin:12pt 0}
+.document-page table{font-size:11.5pt}
+.document-page.convocation{font-size:12pt;line-height:1.4;padding-top:14mm}
+.document-page.convocation p{margin:0 0 12pt}
+.document-page.convocation h2{font-size:15pt;text-align:center;margin:24pt 0 28pt}
+.document-page.convocation h3{font-size:12pt;margin:25pt 0 12pt}
+.document-page.convocation div:first-child{text-align:center;font-size:13pt;line-height:1.55}
+.document-page.convocation table{width:100%;border-collapse:collapse;margin:12pt 0 18pt}
+.document-page.convocation td{padding:4pt 3pt;vertical-align:top}
+.document-page.certificate{font-size:12pt;line-height:1.5;padding:13mm 14mm}
+.document-page.certificate p{margin:0 0 13pt}
+.document-page.certificate h2{text-align:center;font-size:15pt;margin:22pt 0 20pt}
+.document-page.certificate h3{text-align:center;font-size:13pt;margin:28pt 0 12pt}
+.document-page.certificate div{font-size:12pt!important;line-height:1.5!important}
+.document-page.absence{font-family:Arial,sans-serif;font-size:9.5pt;line-height:1.3;padding:12mm 11mm}
+.document-page.absence p{margin:0 0 8pt}
+.document-page.absence h2{text-align:center;font-size:13pt;margin:12pt 0;background:#edf4f7;border:1px solid #2991bd;padding:8pt}
+.document-page.absence h3{font-size:10pt;color:#2584b3;background:#eaf2f6;border:1px solid #c3d0d7;padding:6pt;margin:10pt 0 0}
+.document-page.absence div{font-size:9.5pt!important;line-height:1.3!important}
+@media screen{body{background:#ddd}.document-page{margin:8mm auto;box-shadow:0 1px 8px #999}}
+</style></head><body>${pages}</body></html>`;
  const cleanName=String(selectedStudents[0].name||'eleve').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/gi,'_');
  const base='LA_REFERENCE_'+kind+(selectedStudents.length>1?'_'+selectedStudents.length+'_eleves':'_'+cleanName);
  if(format==='word'){

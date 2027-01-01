@@ -131,13 +131,14 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 window.addEventListener("error",function(e){
  const f=document.getElementById("loginFeedback");
  if(f && e && e.message){f.textContent="Erreur de chargement JavaScript : "+e.message+(e.lineno?" (ligne "+e.lineno+")":"");f.classList.remove("hidden");}
 });
 </script>
-<script src="app.js?v=20270101-word-docs2" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier principal est chargé mais le module de connexion est indisponible. Contactez le support avec une capture de cet écran.';f.classList.remove('hidden')} }},0)"></script>
+<script src="app.js?v=20270101-annual-report1" onerror="const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier de connexion ne peut pas être chargé. Vérifiez la connexion Internet et actualisez.';f.classList.remove('hidden')}" onload="setTimeout(function(){if(typeof window.login!=='function'){const f=document.getElementById('loginFeedback');if(f){f.textContent='Le fichier principal est chargé mais le module de connexion est indisponible. Contactez le support avec une capture de cet écran.';f.classList.remove('hidden')} }},0)"></script>
 <script src="support-fees.js"></script>
 <script>
 (function(){

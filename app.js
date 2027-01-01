@@ -415,7 +415,7 @@ async function downloadInstitutionalDocument(kind,format){
 
 function classEditionPage(){
  const opts=classSelectOptions();
- return pageShell('Édition par classe','Préparer et imprimer les documents scolaires d’une classe sur papier A4','Imprimer les documents sélectionnés','printClassEdition()',`<div class="card" style="margin-bottom:16px">
+ return pageShell('Édition par classe','Préparer et imprimer les documents scolaires d’une classe sur papier A4','Imprimer le document individuel choisi (PDF)',"downloadAdminStudentDocument('pdf')",`<div class="card" style="margin-bottom:16px">
  <h3>Documents individuels de l’apprenant</h3>
  <p class="muted">Choisissez d’abord la classe, puis l’élève. Son identité et son numéro EDUCMASTER seront récupérés automatiquement depuis son dossier.</p>
  <div class="form-grid">

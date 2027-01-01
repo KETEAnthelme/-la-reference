@@ -1479,7 +1479,7 @@ function emRenderSelectedSheet(){
  '<label>2. Matière dans LA RÉFÉRENCE<select id="emCurrentSubject" onchange="emSetCurrentSubject(this.value)">'+options+'</select></label></div>'+
  '<p class="notice">'+(sh.missing.length?"Colonnes manquantes : "+esc(sh.missing.join(", ")):(emProcessedSheets.has(sh.name)?"Cette matière a déjà été automatisée. Vous pouvez la revoir.":"Vérifiez la matière, puis automatisez les notes de cette feuille."))+'</p>'+
  '<div class="table-wrap"><table class="table"><thead><tr><th>Nom</th><th>Prénoms</th><th>Numéro EducMaster</th><th>Élève LA RÉFÉRENCE</th><th>Identification</th></tr></thead><tbody>'+stRows+'</tbody></table></div>'+
- '<div class="button-row"><button class="btn primary" type="button" onclick="emAutomateCurrentSubject()" '+(sh.missing.length?"disabled":"")+'>'+(emProcessedSheets.has(sh.name)?"Réautomatiser cette matière":"Automatiser les notes de cette matière")+'</button><button class="btn light" type="button" onclick="emGoNextSheet()">Passer à la matière suivante</button><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>'+(emTemplateMatricules.length?"Synchroniser les numéros EDUCMASTER":"Numéros EDUCMASTER synchronisés")+'</button></div>'+
+ '<div class="button-row"><button class="btn primary" type="button" onclick="emAutomateCurrentSubject()" '+(sh.missing.length?"disabled":"")+'>'+(emProcessedSheets.has(sh.name)?"Réautomatiser cette matière":"Automatiser les notes de cette matière")+'</button><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>'+(emTemplateMatricules.length?"Enregistrer les identités et numéros EDUCMASTER":"Identités et numéros synchronisés")+'</button></div>'+
  '<div id="emMappedCount" class="notice"></div>';
  const sel=document.getElementById("emCurrentSubject");if(sel)sel.value=emSheetMappings[sh.name]||"";
  rebuildEmTemplateRows();
@@ -1522,6 +1522,7 @@ async function previewEducMasterImport(){
   for(const st of allSiteStudents){const k=key(st.lastName||st.name,st.firstName||"");addName(byNameAll,k,st);const m=emMat(st.educmasterId);if(m){if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(st);}}
   for(const st of students)addName(byName,key(st.lastName||st.name,st.firstName||""),st);
   const updates=new Map(),learnerRows=[];
+  const emDateValue=v=>{if(v===null||v===undefined||v==="")return null;if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==="number"&&v>10000&&v<100000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);return d.toISOString().slice(0,10);}const s=String(v).trim();if(!s)return null;const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");const d=new Date(s);return !isNaN(d)?d.toISOString().slice(0,10):null;};
   const match=(mat,n,p)=>{const k=key(n,p),names=byName.get(k)||[],globalNames=byNameAll.get(k)||[],ids=mat?(byMat.get(emMat(mat))||[]):[];
    if(ids.length===1){const st=ids[0],studentKey=key(st.lastName||st.name,st.firstName||"");return studentKey===k?{student:st}:{reason:"Matricule déjà associé à un autre nom"};}
    if(ids.length>1)return {reason:"Matricule présent plusieurs fois dans la gestion"};
@@ -1532,14 +1533,14 @@ async function previewEducMasterImport(){
   for(const sn of wb.SheetNames){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length||level!=="college")continue;
    const headerRow=data.slice(0,20).findIndex(row=>{const h=(row||[]).map(emNorm);return h.some(x=>x==="matricule"||x.includes("numeroeducmaster"))&&h.some(x=>x==="nom"||x.startsWith("nom"))&&h.some(x=>x==="prenom"||x==="prenoms"||x.startsWith("prenom"));});
-   const h=(data[headerRow>=0?headerRow:0]||[]).map(emNorm),ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")||x==="numero"),nom:h.findIndex(x=>x==="nom"||x.startsWith("nom")),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x.startsWith("prenom")),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
+   const h=(data[headerRow>=0?headerRow:0]||[]).map(emNorm),ix={mat:h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")||x==="numero"),nom:h.findIndex(x=>x==="nom"||x.startsWith("nom")),pre:h.findIndex(x=>x==="prenoms"||x==="prenom"||x.startsWith("prenom")),birthDate:h.findIndex(x=>["datenaissance","datedenaissance","naissance"].includes(x)),birthPlace:h.findIndex(x=>["lieunaissance","lieudedenaissance","villedenaissance"].includes(x)),inter:h.findIndex(x=>x.includes("interro")),d1:h.findIndex(x=>x==="devoir1"||x==="premierdevoir"||x==="1erdevoir"),d2:h.findIndex(x=>x==="devoir2"||x==="deuxiemedevoir"||x==="2edevoir")};
    const isConduite=emNorm(sn).includes("conduite"),single=h.findIndex(x=>x==="moy"||x.includes("moyenne")||x==="note"),cols=isConduite?[ix.mat,ix.nom,ix.pre,single]:[ix.mat,ix.nom,ix.pre,ix.inter,ix.d1,ix.d2],missing=(headerRow<0?[["En-tête",-1]]:(isConduite?[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy.",single]]:[["Matricule",ix.mat],["Nom",ix.nom],["Prénoms",ix.pre],["Moy. interro",ix.inter],["Devoir 1",ix.d1],["Devoir 2",ix.d2]])).filter(x=>x[1]<0).map(x=>x[0]),learners=[];
    if(!missing.length){
     for(let r=headerRow+1;r<data.length;r++){
      const line=data[r],mat=emMat(line[ix.mat]),nom=String(line[ix.nom]??"").trim(),pre=String(line[ix.pre]??"").trim();if(!mat&&!nom&&!pre)continue;
-     const result=match(mat,nom,pre),st=result.student,item={sheet:sn,row:r,mat,nom,pre,studentId:st?.id||null,reason:result.reason||""};
+     const result=match(mat,nom,pre),st=result.student,birthDate=ix.birthDate>=0?emDateValue(line[ix.birthDate]):null,birthPlace=ix.birthPlace>=0?String(line[ix.birthPlace]??"").trim(): "",item={sheet:sn,row:r,mat,nom,pre,birthDate,birthPlace,studentId:st?.id||null,reason:result.reason||""};
      learners.push(item);learnerRows.push(item);
-     if(st&&mat&&!emMat(st.educmasterId)){const keyId=String(st.id),prior=updates.get(keyId);if(prior&&emMat(prior.mat)!==emMat(mat)){updates.delete(keyId);updates.set(keyId,{id:st.id,mat:"",conflict:true});}else if(!prior)updates.set(keyId,{id:st.id,mat});}
+     if(st){const keyId=String(st.id),prior=updates.get(keyId)||{id:st.id,mat:"",nom:"",prenoms:"",date_naissance:"",lieu_naissance:""};if(mat&&!emMat(st.educmasterId)){if(prior.mat&&emMat(prior.mat)!==emMat(mat)){prior.conflict=true;prior.mat="";}else if(!prior.conflict)prior.mat=mat;}if(nom&&!st.lastName)prior.nom=nom;if(pre&&!st.firstName)prior.prenoms=pre;if(birthDate&&!st.birthDate)prior.date_naissance=birthDate;if(birthPlace&&!st.birthPlace)prior.lieu_naissance=birthPlace;if(prior.mat||prior.nom||prior.prenoms||prior.date_naissance||prior.lieu_naissance)updates.set(keyId,prior);}
     }
     // Le classeur importé est une copie de travail : vider immédiatement les anciennes notes du modèle dans les trois colonnes prévues, sans toucher aux noms, matricules, en-têtes ni styles.
     for(let r=headerRow+1;r<data.length;r++){
@@ -1550,7 +1551,7 @@ async function previewEducMasterImport(){
    }
    emSheetSourceMeta.push({name:sn,cols,missing,learners,isConduite,gradeColumns:missing.length?[]:(isConduite?[single]:[ix.inter,ix.d1,ix.d2])});
   }
-  emTemplateMatricules=[...updates.values()].filter(x=>x.mat&&!x.conflict);emTemplateLearners=learnerRows;emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
+  emTemplateMatricules=[...updates.values()].filter(x=>!x.conflict&&(x.mat||x.nom||x.prenoms||x.date_naissance||x.lieu_naissance));emTemplateLearners=learnerRows;emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
   emCurrentSheet=emSheetSourceMeta.find(x=>!x.missing.length)?.name||"";
   const matched=new Set(learnerRows.filter(x=>x.studentId).map(x=>String(x.studentId))).size;
   document.getElementById("emPreview").innerHTML='<div class="cards">'+stat("Élèves identifiés",matched)+stat("Numéros à attribuer",emTemplateMatricules.length)+stat("Feuilles exploitables",emSheetSourceMeta.filter(x=>!x.missing.length).length)+'</div><div class="card" style="margin:12px 0"><p>Le fichier importé sert de modèle. Les anciennes notes des colonnes Moy. interro, Devoir 1 et Devoir 2 sont effacées dans la copie de travail dès l’importation. Les matricules, noms, prénoms, en-têtes, feuilles et mise en forme sont conservés. Seules les notes enregistrées dans LA RÉFÉRENCE seront ensuite insérées. La feuille Conduite est également traitée : son ancienne note unique est effacée à l’importation, puis remplacée par la moyenne trimestrielle de l’élève calculée à partir de ses trois notes enregistrées dans LA RÉFÉRENCE.</p><p>Les numéros EducMaster identifiés seront enregistrés dans les dossiers des élèves. Les numéros déjà présents et les correspondances ambiguës seront protégés.</p><button class="btn light" type="button" onclick="emAssignIdentifiedNumbers()" '+(emTemplateMatricules.length?"":"disabled")+'>Enregistrer les numéros EducMaster identifiés dans la gestion</button></div>';
@@ -1565,22 +1566,24 @@ async function emAssignIdentifiedNumbers(){
  let saved=0,already=0,conflicts=0,failed=0;
  for(const x of updates){
   try{
-   const {data:current,error:readError}=await supabaseClient.from("eleves").select("id,numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();
+   const {data:current,error:readError}=await supabaseClient.from("eleves").select("id,nom,prenoms,date_naissance,lieu_naissance,numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();
    if(readError||!current){failed++;continue;}
-   const existing=emMat(current.numero_educmaster),incoming=emMat(x.mat);
-   if(existing===incoming){already++;continue;}
-   if(existing){conflicts++;continue;}
-   const {data:written,error:writeError}=await supabaseClient.from("eleves").update({numero_educmaster:incoming}).eq("id",x.id).eq("etablissement_id",activeSiteId).or("numero_educmaster.is.null,numero_educmaster.eq.").select("id,numero_educmaster").maybeSingle();
+   const existing=emMat(current.numero_educmaster),incoming=emMat(x.mat),patch={};
+   if(incoming){if(existing&&existing!==incoming){conflicts++;continue;}if(!existing)patch.numero_educmaster=incoming;}
+   if(!String(current.nom||"").trim()&&x.nom)patch.nom=x.nom;
+   if(!String(current.prenoms||"").trim()&&x.prenoms)patch.prenoms=x.prenoms;
+   if(!current.date_naissance&&x.date_naissance)patch.date_naissance=x.date_naissance;
+   if(!String(current.lieu_naissance||"").trim()&&x.lieu_naissance)patch.lieu_naissance=x.lieu_naissance;
+   if(!Object.keys(patch).length){already++;continue;}
+   const {error:writeError}=await supabaseClient.from("eleves").update(patch).eq("id",x.id).eq("etablissement_id",activeSiteId);
    if(writeError){failed++;continue;}
-   if(written&&emMat(written.numero_educmaster)===incoming){saved++;continue;}
-   const {data:verify,error:verifyError}=await supabaseClient.from("eleves").select("numero_educmaster").eq("id",x.id).eq("etablissement_id",activeSiteId).maybeSingle();
-   if(!verifyError&&emMat(verify?.numero_educmaster)===incoming)already++;else conflicts++;
+   saved++;
   }catch(e){failed++;}
  }
  await loadLiveData();
- emTemplateMatricules=updates.filter(x=>!db.students.some(st=>String(st.id)===String(x.id)&&emMat(st.educmasterId)===emMat(x.mat)));
+ emTemplateMatricules=updates.filter(x=>!db.students.some(st=>String(st.id)===String(x.id)&&(!x.mat||emMat(st.educmasterId)===emMat(x.mat))&&(!x.date_naissance||!!st.birthDate)&&(!x.lieu_naissance||!!st.birthPlace)&&(!x.nom||!!st.lastName)&&(!x.prenoms||!!st.firstName)));
  emRenderSelectedSheet();
- alert("Synchronisation terminée : "+saved+" numéro(s) enregistré(s), "+already+" déjà correct(s), "+conflicts+" conflit(s) protégés, "+failed+" erreur(s). Les numéros enregistrés apparaissent dans Enfants / Identité.");
+ alert("Synchronisation terminée : "+saved+" dossier(s) complété(s), "+already+" déjà à jour, "+conflicts+" conflit(s) protégés, "+failed+" erreur(s). Les informations enregistrées apparaissent dans Enfants / Identité.");
 }
 async function applyEducMasterImport(){
  if(!emPendingImport.length&&!emStudentUpdates.length)return alert("Aucune donnée prête à importer.");

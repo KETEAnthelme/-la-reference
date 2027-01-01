@@ -1515,7 +1515,7 @@ async function previewEducMasterImport(){
  const classId=val("emClass"),period=val("emPeriod"),level=val("emLevel");if(!classId)return alert("Choisissez une classe.");
  try{
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false,cellStyles:true,cellNF:true});
-  emTemplateWorkbook=wb;emTemplateFileName=file.name;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};emProcessedSheets=new Set();
+  emTemplateWorkbook=wb;emTemplateFileName=file.name;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};emPrimaryMappings={};emProcessedSheets=new Set();
   const allSiteStudents=db.students.filter(x=>String(x.establishment||activeSiteId)===String(activeSiteId)&&!["ancien","exclu","transfere"].includes(String(x.status||"").toLowerCase()));
   const students=allSiteStudents.filter(x=>String(x.classId)===String(classId));
   const key=(n,p)=>emIdentity(n)+"|"+emIdentity(p),byName=new Map(),byNameAll=new Map(),byMat=new Map();
@@ -1530,6 +1530,36 @@ async function previewEducMasterImport(){
    if(candidates.length===1){const st=candidates[0],existing=emMat(st.educmasterId);if(existing&&existing!==emMat(mat))return {reason:"Numéro EducMaster différent de celui déjà enregistré"};return {student:st};}
    if(candidates.length>1)return {reason:"Identité présente plusieurs fois dans la gestion"};
    return {reason:"Élève non retrouvé dans les apprenants de l’établissement"};};
+  if(level==="primaire"){
+   for(const sn of wb.SheetNames){
+    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(data.length<3)continue;
+    const h=(data[0]||[]).map(emNorm),subHeader=(data[1]||[]).map(emNorm);
+    const mat=h.findIndex(x=>x==="matricule"||x.includes("numeroeducmaster")),nom=h.findIndex(x=>x==="nom"),pre=h.findIndex(x=>x==="prenoms"||x==="prenom");
+    const missing=[["Matricule",mat],["Nom",nom],["Prénoms",pre]].filter(x=>x[1]<0).map(x=>x[0]);
+    const subjects=[];
+    for(let c=3;c<(data[0]||[]).length;c++){
+     const label=String(data[0][c]??"").trim();if(!label)continue;
+     const noteCol=c,perfCol=(subHeader[c+1]==="noteperfectionnement")?c+1:-1;
+     if(subHeader[c]!=="noteobtenue")continue;
+     const mapped=emFindSubject(label);
+     subjects.push({name:label,noteCol,perfCol,subjectId:mapped?.id||null});
+    }
+    if(!subjects.length)missing.push("Matières / colonnes Note obtenue");
+    const learners=[];
+    if(!missing.length){
+     for(let rr=2;rr<data.length;rr++){
+      const line=data[rr],m=emMat(line[mat]),n=String(line[nom]??"").trim(),p=String(line[pre]??"").trim();if(!m&&!n&&!p)continue;
+      const result=match(m,n,p),st=result.student,item={sheet:sn,row:rr,mat:m,nom:n,pre:p,studentId:st?.id||null,reason:result.reason||""};learners.push(item);learnerRows.push(item);
+      if(st&&m&&!emMat(st.educmasterId)){const sid=String(st.id),prior=updates.get(sid);if(prior&&emMat(prior.mat)!==m){updates.delete(sid);updates.set(sid,{id:st.id,mat:"",conflict:true});}else if(!prior)updates.set(sid,{id:st.id,mat:m});}
+     }
+     for(let rr=2;rr<data.length;rr++){
+      const line=data[rr];if(!String(line[mat]??"").trim()&&!String(line[nom]??"").trim()&&!String(line[pre]??"").trim())continue;
+      subjects.forEach(sub=>{emWriteCell(ws,rr,sub.noteCol,"",false);if(sub.perfCol>=0)emWriteCell(ws,rr,sub.perfCol,"",false);});
+     }
+    }
+    emSheetSourceMeta.push({name:sn,cols:[mat,nom,pre],missing,learners,isConduite:false,isPrimary:true,subjects});
+   }
+  }else{
   for(const sn of wb.SheetNames){
    const ws=wb.Sheets[sn],data=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});if(!data.length||level!=="college")continue;
    const headerRow=data.slice(0,20).findIndex(row=>{const h=(row||[]).map(emNorm);return h.some(x=>x==="matricule"||x.includes("numeroeducmaster"))&&h.some(x=>x==="nom"||x.startsWith("nom"))&&h.some(x=>x==="prenom"||x==="prenoms"||x.startsWith("prenom"));});
@@ -1550,6 +1580,7 @@ async function previewEducMasterImport(){
     }
    }
    emSheetSourceMeta.push({name:sn,cols,missing,learners,isConduite,gradeColumns:missing.length?[]:(isConduite?[single]:[ix.inter,ix.d1,ix.d2])});
+  }
   }
   emTemplateMatricules=[...updates.values()].filter(x=>x.mat&&!x.conflict);emTemplateLearners=learnerRows;emTemplateMeta={classId,period,level,yearId:selectedSchoolYearId};
   emCurrentSheet=emSheetSourceMeta.find(x=>!x.missing.length)?.name||"";

@@ -393,7 +393,7 @@ function bulletinClassAnalysis(classId,yearId,period){
  }).filter(x=>x.avg!==null).sort((a,b)=>b.avg-a.avg||String(a.st.name).localeCompare(String(b.st.name),'fr'));
  pupilRows.forEach((x,i)=>{x.rank=i+1;});
  const means=pupilRows.map(x=>x.avg);
- return {students,subjectRows,pupilRows,effectif:students.length,assessed:pupilRows.length,pass:pupilRows.filter(x=>x.avg>=10).length,fail:pupilRows.filter(x=>x.avg<10).length,classMean:means.length?means.reduce((a,b)=>a+b,0)/means.length:null,high:means.length?Math.max(...means):null,low:means.length?Math.min(...means):null};
+ return {students,subjectRows,pupilRows,effectif:allStudents.length,assessed:pupilRows.length,pass:pupilRows.filter(x=>x.avg>=10).length,fail:pupilRows.filter(x=>x.avg<10).length,classMean:means.length?means.reduce((a,b)=>a+b,0)/means.length:null,high:means.length?Math.max(...means):null,low:means.length?Math.min(...means):null};
 }
 function bulletinSelection(){
  const classId=Number(val('bulletinClass')),yearId=Number(val('bulletinYear')),period=val('bulletinPeriod'),cls=db.classes.find(c=>Number(c.id)===classId);
@@ -429,8 +429,8 @@ async function printClassBulletins(mode='class'){
  if(!students.length)return alert(mode==='student'?'L’apprenant choisi ne figure pas dans cette classe.':'Aucun élève dans cette classe.');
  const site=currentSite(); if(!site)return alert('Établissement actif introuvable.');
  const orientation=window.prompt('Orientation du bulletin : saisissez P pour Portrait ou L pour Paysage.','P');if(orientation===null)return;const landscape=/^l/i.test(String(orientation).trim());
- const girls=students.filter(s=>/^(f|féminin|female)/i.test(String(s.sex||'').trim())).length;
- const boys=students.filter(s=>/^(m|masculin|male|garçon)/i.test(String(s.sex||'').trim())).length;
+ const girls=allStudents.filter(s=>/^(f|féminin|female)/i.test(String(s.sex||'').trim())).length;
+ const boys=allStudents.filter(s=>/^(m|masculin|male|garçon)/i.test(String(s.sex||'').trim())).length;
  const btns=[...document.querySelectorAll('button[onclick*="printClassBulletins"]')];btns.forEach(btn=>{btn.disabled=true;});
  try{
   const prepared=students.map(st=>{
@@ -479,7 +479,8 @@ async function printClassBulletins(mode='class'){
     return `<tr><td>${esc(x.nom)}</td><td>${x.moyenne_interrogation??'—'}</td><td>${x.devoir1??'—'}</td><td>${x.devoir2??'—'}</td><td>${x.moyenne===null?'—':Number(x.moyenne).toFixed(2)}</td><td>${x.coefficient}</td><td>${x.moyenne_coefficiente===null?'—':Number(x.moyenne_coefficiente).toFixed(2)}</td><td>${subjectRank?subjectRank+'e':'—'}</td><td>${esc(x.appreciation)}</td></tr>`;
    }).join('');
   }
-  const classAvgs=prepared.filter(x=>x.avg!==null).map(x=>x.avg),annualAvgs=prepared.filter(x=>x.annual!==null).map(x=>x.annual);
+  const classAvgs=allStudents.map(st=>studentPeriodAverage(st.id,bulletinPeriodValue,yearId)).filter(v=>v!==null&&v!==undefined).map(Number);
+  const annualAvgs=allStudents.map(st=>{const a=['1er trimestre','2e trimestre','3e trimestre'].map(p=>studentPeriodAverage(st.id,p,yearId));return a.every(v=>v!==null)?(2*a[2]+((a[0]+a[1])/2))/3:null;}).filter(v=>v!==null&&v!==undefined).map(Number);
   const fmt=v=>v===null||v===undefined?'—':Number(v).toFixed(2);
   // Émettre un jeton neuf par bulletin : toute réimpression révoque automatiquement l'ancien.
   for(const item of prepared){
@@ -491,14 +492,14 @@ async function printClassBulletins(mode='class'){
   }
   const pages=prepared.map(({st,rows,avg,termAvgs,annual,verificationUrl,scientific,literary})=>{
    const itemScientific=scientific||{points:0,coef:0,mean:null},itemLiterary=literary||{points:0,coef:0,mean:null};
-   const rank=avg===null?'—':(prepared.filter(x=>x.avg!==null&&x.avg>avg).length+1)+'e';
-   const annualRank=annual===null?'—':(prepared.filter(x=>x.annual!==null&&x.annual>annual).length+1)+'e';
+   const rank=avg===null?'—':(classAvgs.filter(v=>v>avg).length+1)+'e';
+   const annualRank=annual===null?'—':(annualAvgs.filter(v=>v>annual).length+1)+'e';
    const decision=avg===null?'':avg>=16?'Félicitation':avg>=14?'Encouragement':avg>=12?'Tableau d’honneur':avg>=10?'':'Avertissement';
    return `<section class="sheet">
     <header class="school-head"><img class="school-logo left-logo" src="/logo-gauche.jpg" alt="Logo LA RÉFÉRENCE"><div class="school-title"><b>RÉPUBLIQUE DU BÉNIN</b><br>Ministère de l’Enseignement Secondaire, Technique et de la Formation Professionnelle<br><b>GROUPE SCOLAIRE LA RÉFÉRENCE (GSR)</b><br><b>${esc(site.nom||'ÉTABLISSEMENT')}</b><br><small>Fondateur : 95710071 / 97878750 (Message)</small></div><img class="school-logo right-logo" src="/logo-droit.jpg" alt="Armoiries du Bénin"></header>
     <div class="banner"><b>BULLETIN DE NOTES</b><span>Année Scolaire : ${esc(year.libelle)}</span></div>
     <div class="term">${esc(bulletinPeriodValue.toUpperCase())}</div>
-    <div class="identity"><div class="student-photo"></div><div class="student-details"><div><b>Nom :</b> ${esc(st.lastName||st.name||'')}</div><div><b>Prénom :</b> ${esc(st.firstName||'')}</div><div><b>Date de naissance :</b> ${esc(st.birthDate||'—')}</div><div><b>Lieu de naissance :</b> ${esc(st.birthPlace||'—')}</div><div><b>Sexe :</b> ${esc(st.sex||'—')}</div><div><b>Matricule :</b> ${esc(st.matricule||'—')}</div></div><span class="qr-wrap"><img class="qr-code" data-url="${esc(verificationUrl)}" alt="QR de vérification du bulletin"><small>Scanner pour vérifier l’authenticité et consulter les notes</small></span><div class="student-school"><div><b>Classe :</b> ${esc(cls.name)}</div><div><b>Effectif :</b> ${students.length}</div><div><b>Statut :</b> ${avg===null?'Non évalué':avg>=10?'Passant':'Insuffisant'}</div><div><b>Année scolaire :</b> ${esc(year.libelle)}</div><div><b>N° Educmaster :</b> ${esc(st.educmasterId||'—')}</div><div><b>Filles :</b> ${girls} &nbsp; <b>Garçons :</b> ${boys}</div></div></div>
+    <div class="identity"><div class="student-photo"></div><div class="student-details"><div><b>Nom :</b> ${esc(st.lastName||st.name||'')}</div><div><b>Prénom :</b> ${esc(st.firstName||'')}</div><div><b>Date de naissance :</b> ${esc(st.birthDate||'—')}</div><div><b>Lieu de naissance :</b> ${esc(st.birthPlace||'—')}</div><div><b>Sexe :</b> ${esc(st.sex||'—')}</div><div><b>Matricule :</b> ${esc(st.matricule||'—')}</div></div><span class="qr-wrap"><img class="qr-code" data-url="${esc(verificationUrl)}" alt="QR de vérification du bulletin"><small>Scanner pour vérifier l’authenticité et consulter les notes</small></span><div class="student-school"><div><b>Classe :</b> ${esc(cls.name)}</div><div><b>Effectif :</b> ${allStudents.length}</div><div><b>Statut :</b> ${avg===null?'Non évalué':avg>=10?'Passant':'Insuffisant'}</div><div><b>Année scolaire :</b> ${esc(year.libelle)}</div><div><b>N° Educmaster :</b> ${esc(st.educmasterId||'—')}</div><div><b>Filles :</b> ${girls} &nbsp; <b>Garçons :</b> ${boys}</div></div></div>
     <table class="marks"><thead><tr><th>Matières</th><th>Moy Int</th><th>Dev 1</th><th>Dev 2</th><th>Moy.</th><th>Coef</th><th>Moy. Coef.</th><th>Rang</th><th>Appréciation</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Aucune note saisie pour cette période</td></tr>'}</tbody></table>
     <div class="lower"><div class="leftcol"><table class="summary"><tr><th>MOY TRIMESTRIELLE</th><td class="highlight">${fmt(avg)} / 20</td></tr><tr><th>RANG</th><td class="highlight">${rank}</td></tr><tr><th>FORTE MOYENNE</th><td>${fmt(classAvgs.length?Math.max(...classAvgs):null)}</td></tr><tr><th>FAIBLE MOYENNE</th><td>${fmt(classAvgs.length?Math.min(...classAvgs):null)}</td></tr></table><table class="summary"><tr><th>MOY. 1er TRIM</th><td>${fmt(termAvgs[0])}</td></tr><tr><th>MOY. 2e TRIM</th><td>${fmt(termAvgs[1])}</td></tr><tr><th>MOY. 3e TRIM</th><td>${fmt(termAvgs[2])}</td></tr></table><table class="summary"><tr><th>MOY ANNUELLE</th><td>${fmt(annual)}</td></tr><tr><th>FORTE MOY. ANNUELLE</th><td>${fmt(annualAvgs.length?Math.max(...annualAvgs):null)}</td></tr><tr><th>FAIBLE MOY. ANNUELLE</th><td>${fmt(annualAvgs.length?Math.min(...annualAvgs):null)}</td></tr><tr><th>RANG ANNUEL</th><td>${annualRank}</td></tr></table></div>
      <div class="middlecol"><table class="council"><thead><tr><th colspan="2">Conseil des enseignants</th></tr></thead><tbody>${[['Félicitation','Félicitation'],['Encouragement','Encouragement'],['Tableau d’honneur','Tableau d’honneur'],['Avertissement','Avertissement'],['Blâme','Blâme'],['Renvoi','Renvoi']].map(([label,key])=>`<tr><td>${label}</td><td class="check">${decision===key?'☑':'□'}</td></tr>`).join('')}</tbody></table></div>

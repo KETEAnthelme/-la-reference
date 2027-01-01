@@ -1656,6 +1656,33 @@ async function exportEducMasterTemplate(){
  if(emTemplateMatricules.length)return alert("Synchronisez d’abord les numéros EDUCMASTER identifiés dans la gestion.");
  const wb=emTemplateWorkbook,period=emTemplateMeta.period,year=emTemplateMeta.yearId;
  const usable=emSheetSourceMeta.filter(sh=>!sh.missing.length);
+ if(emTemplateMeta.level==="primaire"){
+  const selectedPrimary=usable.filter(sh=>sh.isPrimary&&emProcessedSheets.has(sh.name));
+  if(!selectedPrimary.length)return alert("Automatisez au moins une évaluation primaire avant le téléchargement.");
+  let primaryFilled=0,primaryEmpty=0,primaryMatched=0;
+  for(const sh of selectedPrimary){
+   const mapping=emPrimaryMappings[sh.name]||{},ws=wb.Sheets[sh.name];
+   for(const learner of sh.learners){
+    const st=learner.studentId?db.students.find(x=>String(x.id)===String(learner.studentId)):null;
+    if(!st){primaryEmpty+=sh.subjects.reduce((n,x)=>n+1+(x.perfCol>=0?1:0),0);continue;}
+    primaryMatched++;
+    emWriteCell(ws,learner.row,0,st.educmasterId||learner.mat||"",false);
+    emWriteCell(ws,learner.row,1,st.lastName||st.name||learner.nom||"",false);
+    emWriteCell(ws,learner.row,2,st.firstName||learner.pre||"",false);
+    for(const sub of sh.subjects){
+     const subjectId=mapping[sub.name]||sub.subjectId;if(!subjectId)continue;
+     const note=emFindPrimaryGrade(st.id,subjectId,period,year,sh.name,"note");
+     const perf=sub.perfCol>=0?emFindPrimaryGrade(st.id,subjectId,period,year,sh.name,"perf"):null;
+     emWriteCell(ws,learner.row,sub.noteCol,note??"",note!==undefined&&note!==null&&note!=="");
+     if(note===undefined||note===null||note==="")primaryEmpty++;else primaryFilled++;
+     if(sub.perfCol>=0){emWriteCell(ws,learner.row,sub.perfCol,perf??"",perf!==undefined&&perf!==null&&perf!=="");if(perf===undefined||perf===null||perf==="")primaryEmpty++;else primaryFilled++;}
+    }
+   }
+  }
+  const safe=(emTemplateFileName||"Modele_EducMaster.xlsx").replace(/\\.[^.]+$/,"").replace(/[^a-z0-9_-]/gi,"_");
+  try{XLSX.writeFile(wb,safe+"_REMPLI_AVEC_LA_REFERENCE.xlsx",{bookType:"xlsx",cellStyles:true});alert("Fichier EDUCMASTER primaire téléchargé. "+primaryFilled+" valeur(s) insérée(s), "+primaryEmpty+" case(s) vide(s), "+primaryMatched+" élève(s) identifié(s).");}catch(e){console.error(e);alert("Le téléchargement Excel a échoué : "+(e?.message||e));}
+  return;
+ }
  const selected=usable.filter(sh=>!!emSheetMappings[sh.name]&&emProcessedSheets.has(sh.name));
  if(!usable.length)return alert("Aucune feuille EducMaster exploitable.");
  if(!selected.length)return alert("Associez une matière puis automatisez au moins une feuille avant le téléchargement.");

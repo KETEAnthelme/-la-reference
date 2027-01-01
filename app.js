@@ -374,7 +374,7 @@ function classEditionPage(){
  <div class="form-grid">
   <label>Classe de l’élève<select id="adminDocClass" onchange="refreshAdminDocStudents()"><option value="">Choisir une classe</option>${opts}</select></label>
   <label>Apprenant<select id="adminDocStudent" onchange="refreshAdminDocIdentity()"><option value="">Choisir d’abord une classe</option></select></label>
-  <label>Document<select id="adminDocType"><option value="convocation">Convocation des parents</option><option value="certificate">Certificat de scolarité</option><option value="absence">Fiche de justification d’absence</option></select></label>\n  <label>Type d’établissement (certificat)<select id="adminDocStage"><option value="secondaire">Secondaire</option><option value="primaire">Primaire</option><option value="maternelle">Maternelle</option></select></label>
+  <label>Document à préparer<select id="adminDocType" onchange="updateAdminDocActions()"><option value="convocation">Convocation des parents</option><option value="certificate">Certificat de scolarité</option><option value="absence">Fiche de justification d’absence</option></select></label>\n  <label>Type d’établissement (certificat)<select id="adminDocStage"><option value="secondaire">Secondaire</option><option value="primaire">Primaire</option><option value="maternelle">Maternelle</option></select></label>
  </div>
  <div id="adminDocIdentity" class="notice" style="margin-top:12px">Sélectionnez une classe et un apprenant pour afficher son identité.</div>
  <div class="form-grid" style="margin-top:12px">
@@ -383,14 +383,20 @@ function classEditionPage(){
   <label>Objet / motif / observations<textarea id="adminDocReason" rows="2" placeholder="À compléter à la main"></textarea></label>
   <label>Lieu (convocation)<input id="adminDocPlace" placeholder="Au sein de l’établissement"></label>
  </div>
- <div class="button-row" style="margin-top:14px">
-  <button class="btn primary" type="button" onclick="downloadAdminStudentDocument('word')">Télécharger ce document en Word</button>
-  <button class="btn light" type="button" onclick="downloadAdminStudentDocument('pdf')">Imprimer uniquement ce document / PDF</button>
+ <div id="adminDocActions" class="button-row" style="margin-top:14px">
+  <button class="btn primary" type="button" onclick="downloadAdminStudentDocument('word')">Télécharger la convocation en Word</button>
+  <button class="btn light" type="button" onclick="downloadAdminStudentDocument('pdf')">Imprimer la convocation en PDF</button>
  </div>
+ <p class="muted">Après avoir choisi le document ci-dessus, utilisez directement le bouton Word ou PDF correspondant. Seul le document choisi sera exporté ou imprimé.</p>
  <p class="muted">Les champs laissés vides restent à compléter manuellement dans Word ou sur le document imprimé.</p>
  </div>
  <div class="card" style="margin-bottom:16px"><h3>Documents institutionnels</h3><p class="muted">Téléchargement en Word modifiable ouverture dans Microsoft Word ou LibreOffice.</p><div class="button-row"><button class="btn primary" onclick="downloadInstitutionalDocument('prospectus','word')">Prospectus 2026–2027</button><button class="btn light" onclick="downloadInstitutionalDocument('reglement','word')">Règlement intérieur</button><button class="btn light" onclick="downloadInstitutionalDocument('annual','word')">Rapport de fin d’année</button></div><p class="muted">Le rapport annuel reprend les chiffres disponibles dans la gestion ; les commentaires et éléments non enregistrés restent à compléter par la Direction.</p></div>
  <div class="card"><div class="form-grid"><label>Classe à éditer<select id="editionClass">${opts}</select></label><label>Période des notes et bulletins<select id="editionPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label></div><h3 style="margin-top:18px">Documents à imprimer</h3><div class="form-grid"><label><input type="checkbox" class="edition-doc" value="roster" checked> Liste nominative de la classe</label><label><input type="checkbox" class="edition-doc" value="grades" checked> Fiches de notes par élève</label><label><input type="checkbox" class="edition-doc" value="bulletins" checked> Bulletins scolaires</label><label><input type="checkbox" class="edition-doc" value="cards" checked> Cartes scolaires</label><label><input type="checkbox" class="edition-doc" value="timetable" checked> Emploi du temps de la classe</label><label><input type="checkbox" class="edition-doc" value="debts" checked> Grille de scolarité et liste des impayés</label></div><p class="muted" style="margin-top:12px">Les documents sont préparés à partir des données réellement enregistrées. Les notes, photos ou horaires absents ne seront pas inventés. Chaque document commence sur une nouvelle page A4 lorsque nécessaire.</p><button class="btn primary" onclick="printClassEdition()">Imprimer les documents sélectionnés</button></div>`);
+}
+function updateAdminDocActions(){
+ const kind=val('adminDocType'),labels={convocation:'la convocation',certificate:'le certificat de scolarité',absence:'la fiche de justification d’absence'};
+ const label=labels[kind]||'le document choisi',box=document.getElementById('adminDocActions');
+ if(box)box.innerHTML='<button class="btn primary" type="button" onclick="downloadAdminStudentDocument(\'word\')">Télécharger '+label+' en Word</button><button class="btn light" type="button" onclick="downloadAdminStudentDocument(\'pdf\')">Imprimer '+label+' en PDF</button>';
 }
 function refreshAdminDocStudents(){
  const classId=String(val('adminDocClass')||''),select=document.getElementById('adminDocStudent');
@@ -440,8 +446,15 @@ function downloadAdminStudentDocument(format){
  if(format==='word'){
   const blob=new Blob(['\\ufeff',html],{type:'application/msword;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=base+'.doc';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);return;
  }
- const w=window.open('','_blank');if(!w)return alert('Autorisez les fenêtres contextuelles pour imprimer ou enregistrer en PDF.');
- w.document.open();w.document.write(html.replace('</body>','<script>window.onload=()=>setTimeout(()=>window.print(),300)<\\/script></body>'));w.document.close();
+ const frame=document.createElement('iframe');
+ frame.setAttribute('aria-hidden','true');
+ frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+ document.body.appendChild(frame);
+ const w=frame.contentWindow;
+ w.document.open();
+ w.document.write(html.replace('</body>','<script>window.onload=()=>setTimeout(()=>window.print(),300)<\\/script></body>'));
+ w.document.close();
+ setTimeout(()=>{try{w.focus();w.print();}catch(e){alert('Impossible d’ouvrir l’impression. Utilisez le téléchargement Word ou autorisez l’impression dans le navigateur.');}finally{setTimeout(()=>frame.remove(),1200);}},450);
 }
 
 function printClassEdition(){

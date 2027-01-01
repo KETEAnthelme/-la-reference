@@ -704,6 +704,7 @@ function gradesPage(){
    <label>Établissement<input value="${esc(currentSite()?.nom||'')}" readonly></label>
    <label>Année scolaire<select id="gradeYearSelect" onchange="gradeEntryState.yearId=Number(this.value);gradeEntryState.classId=0;gradeEntryState.studentId=0;showPage('grades')" required>${yearOptions}</select></label>
    <label>Session académique<select id="gradePeriodSelect" onchange="gradeEntryState.period=this.value;showPage('grades')">${['1er trimestre','2e trimestre','3e trimestre'].map(p=>`<option value="${p}" ${period===p?'selected':''}>${p.toUpperCase()}</option>`).join('')}</select></label>
+   <div class="full notice" style="margin-top:8px"><strong>Accès des parents aux notes — ${esc(period)}</strong><p>Les parents ne voient ni les notes ni le bulletin de cette période tant que la direction ne l'a pas débloquée.</p><div class="toolbar"><button type="button" class="btn light" onclick="setParentNotesAccess(false)">Verrouiller l'accès parents</button><button type="button" class="btn primary" onclick="setParentNotesAccess(true)">Débloquer l'accès parents</button><button type="button" class="btn light" onclick="showParentNotesAccess()">Vérifier l'état</button></div><small id="parentNotesAccessStatus">État de consultation à vérifier.</small></div>
    <label>Classe<select id="gradeClassFilter" ${yearId?'':'disabled'} onchange="gradeEntryState.classId=Number(this.value);gradeEntryState.studentId=0;showPage('grades')"><option value="">${yearId?'Choisir une classe':'Choisir d’abord l’année scolaire'}</option>${classOptions}</select></label>
    <label>Apprenant<select id="gradeStudentSelect" ${classId&&yearId?'':'disabled'} onchange="gradeEntryState.studentId=Number(this.value);showPage('grades')"><option value="">-- Sélectionnez l'apprenant --</option>${studentOptions}</select></label>
    <div style="display:flex;align-items:end"><button class="btn primary" onclick="recalculateSelectedStudentAverages()">Recalculer la moyenne</button></div>
@@ -740,6 +741,24 @@ function recalculateSelectedStudentAverages(){
    rankField.value=1+peerValues.filter(v=>v>general).length;
   }
  }
+}
+async function showParentNotesAccess(){
+ const yearId=Number(gradeEntryState.yearId||0),period=gradeEntryState.period||'1er trimestre';
+ if(!yearId||!activeSiteId)return alert('Choisissez une année scolaire et un établissement.');
+ const {data,error}=await supabaseClient.rpc('get_parent_notes_access',{p_etablissement_id:activeSiteId,p_annee_scolaire_id:yearId,p_periode:period});
+ const el=document.getElementById('parentNotesAccessStatus');
+ if(error){if(el)el.textContent='État indisponible : '+error.message;else notifyError('État d’accès parents',error);return;}
+ if(el)el.textContent=data?'Période DÉBLOQUÉE : les parents peuvent consulter les notes et le bulletin.':'Période VERROUILLÉE : les notes et le bulletin restent cachés aux parents.';
+}
+async function setParentNotesAccess(unlock){
+ const yearId=Number(gradeEntryState.yearId||0),period=gradeEntryState.period||'1er trimestre';
+ if(!yearId||!activeSiteId)return alert('Choisissez une année scolaire et un établissement.');
+ const action=unlock?'débloquer':'verrouiller';
+ if(!confirm(`Confirmer : ${action} l'accès des parents au ${period} ?`))return;
+ const {data,error}=await supabaseClient.rpc('set_parent_notes_access',{p_etablissement_id:activeSiteId,p_annee_scolaire_id:yearId,p_periode:period,p_debloque:!!unlock});
+ if(error){notifyError('Gestion de l’accès parents',error);return;}
+ await showParentNotesAccess();
+ alert(unlock?'Période débloquée : les parents peuvent consulter les notes et le bulletin.':'Période verrouillée : les notes et le bulletin sont masqués aux parents.');
 }
 async function saveClassAverageSheet(){
  const classId=Number(gradeEntryState.classId),studentId=Number(gradeEntryState.studentId),yearId=Number(gradeEntryState.yearId||0),period=gradeEntryState.period;

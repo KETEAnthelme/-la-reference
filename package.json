@@ -1,6 +1,6 @@
 {
   "name": "ag-la-reference-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Application de bureau connectée AG.LA RÉFÉRENCE",
   "main": "desktop/main.cjs",

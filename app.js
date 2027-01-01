@@ -437,25 +437,23 @@ async function exportAnnualWorkbook(){
  status.textContent="Lecture du canevas et calcul des moyennes…";
  try{
   const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());
-  const classes=[["6",7,13],["5",26,32],["4",45,51],["3",64,83],["2",89,101],["1",107,119],["T",125,135]];
-  const students=db.students.filter(st=>st.status!=="ancien"&&st.status!=="exclu"&&st.status!=="abandonne");
-  const data=students.map(st=>({st,...annualStudentResult(st)})).filter(x=>x.annual!==null);
+  const sections=[["6",7,8,19,3],["5",26,27,38,22],["4",45,46,57,41],["3",64,65,83,60],["2",89,90,101,85],["1",107,108,119,103],["T",125,126,135,121]];
+  const students=db.students.filter(st=>!["ancien","exclu","abandonne"].includes(String(st.status||"").toLowerCase()));
   const className=st=>String(st.class||db.classes.find(c=>Number(c.id)===Number(st.classId))?.name||"");
+  const data=students.map(st=>{const t=["1er trimestre","2e trimestre","3e trimestre"].map(p=>studentPeriodAverage(st.id,p));const complete=t.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)));return {st,t,annual:complete?(2*Number(t[2])+((Number(t[0])+Number(t[1]))/2))/3:null};}).filter(x=>x.annual!==null);
   const fillList=(sheetName,passed)=>{
    const sh=wb.getWorksheet(sheetName);if(!sh)return;
-   for(const [key,start,end] of classes){
+   for(const [key,headerRow,firstRow,lastRow,statsRow] of sections){
     const group=data.filter(x=>annualClassKey(className(x.st))===key&&(x.annual>=10)===passed).sort((a,b)=>b.annual-a.annual||String(a.st.name).localeCompare(String(b.st.name),"fr"));
-    const [sexM,sexF]=[group.filter(x=>String(x.st.sex||"").toLowerCase().startsWith("m")).length,group.filter(x=>String(x.st.sex||"").toLowerCase().startsWith("f")).length];
-    const titleRow=start-3;const label=sh.getCell(titleRow,1);if(key==="6"||key==="5"||key==="4"||key==="3"||key==="2"||key==="1"||key==="T"){const current=String(label.value||"");if(current.startsWith("CLASSE:"))label.value=current;}
-    sh.getCell(start-1,7).value="G="+sexM;sh.getCell(start,7).value="F="+sexF;sh.getCell(start+1,7).value="T="+group.length;
-    for(let r=start;r<=end;r++)for(let c=1;c<=8;c++){const cell=sh.getCell(r,c);if(r>=start+3)cell.value=null;}
-    group.slice(0,end-(start+3)+1).forEach((x,i)=>{const r=start+3+i;sh.getCell(r,1).value=i+1;sh.getCell(r,2).value=x.st.name||"";sh.getCell(r,3).value=x.st.sex||"";x.t.forEach((v,j)=>sh.getCell(r,4+j).value=Number(v.toFixed(2)));sh.getCell(r,7).value=Number(x.annual.toFixed(2));sh.getCell(r,8).value=passed?"Proposé au passage":"Proposé au redoublement";});
+    const boys=group.filter(x=>String(x.st.sex||"").toLowerCase().startsWith("m")).length,girls=group.filter(x=>String(x.st.sex||"").toLowerCase().startsWith("f")).length;
+    sh.getCell(statsRow,7).value="G="+boys;sh.getCell(statsRow+1,7).value="F="+girls;sh.getCell(statsRow+2,7).value="T="+group.length;
+    for(let r=firstRow;r<=lastRow;r++)for(let c=1;c<=8;c++)sh.getCell(r,c).value=null;
+    group.slice(0,lastRow-firstRow+1).forEach((x,i)=>{const r=firstRow+i;sh.getCell(r,1).value=i+1;sh.getCell(r,2).value=x.st.name||"";sh.getCell(r,3).value=x.st.sex||"";x.t.forEach((v,j)=>sh.getCell(r,4+j).value=Number(Number(v).toFixed(2)));sh.getCell(r,7).value=Number(x.annual.toFixed(2));sh.getCell(r,8).value=passed?"Proposé au passage":"Proposé au redoublement";});
    }
   };
   fillList("PASSAGES",true);fillList("REDOUBLEMENT",false);
-  for(const sh of [wb.getWorksheet("PASSAGES"),wb.getWorksheet("REDOUBLEMENT")])if(sh){const c=sh.getCell(1,1);if(c.value)c.value=String(c.value).replace(/2025-2026/g,currentSchoolYear());}
   const blob=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="RAPPORT_FIN_ANNEE_LA_REFERENCE_"+String(currentSchoolYear()).replace(/[^0-9-]/g,"_")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
-  status.textContent="Fichier généré. Les deux listes nominatives utilisent les moyennes complètes et le seuil de 10,00/20. Les autres feuilles originales sont conservées sans modification.";
+  status.textContent="Fichier généré. Les listes PASSAGES et REDOUBLEMENT sont alimentées avec les moyennes trimestrielles complètes et le seuil de 10,00/20. Les 13 autres feuilles du canevas sont conservées dans leur présentation d’origine et restent à compléter selon les données administratives disponibles.";
  }catch(e){console.error(e);status.textContent="Échec du remplissage : "+(e?.message||String(e));}
 }
 function classEditionPage(){

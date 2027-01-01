@@ -1824,15 +1824,13 @@ async function loadLiveData(){
   supabaseClient.from("candidatures_personnel").select("id,nom,prenoms,telephone,email,poste_souhaite,statut,experience,created_at").eq("etablissement_id",site).order("created_at",{ascending:false}),
   supabaseClient.from("documents_administratifs").select("id,type_document,personnel_id,objet,date_document,numero_document").eq("etablissement_id",site).order("date_document",{ascending:false}),
   supabaseClient.from("emplois_temps").select("id,classe_id,jour,heure_debut,heure_fin,matiere_id,enseignant_id,salle").eq("etablissement_id",site).order("jour").order("heure_debut"),
-  supabaseClient.from("eleves_parents").select("eleve_id,parent_id,lien,parents(id,nom,prenoms,telephone,email)").eq("etablissement_id",site)
- ]);
- const [classSubjectsRes,yearsRes,teacherAssignmentsRes]=await Promise.all([
+  supabaseClient.from("eleves_parents").select("eleve_id,parent_id,lien,parents(id,nom,prenoms,telephone,email)").eq("etablissement_id",site),
   supabaseClient.from("classes_matieres").select("id,classe_id,matiere_id,annee_scolaire_id,coefficient,actif,etablissement_id").eq("etablissement_id",site).eq("actif",true),
   supabaseClient.from("annees_scolaires").select("id,libelle,active,etablissement_id").eq("etablissement_id",site).order("libelle",{ascending:false}),
-  supabaseClient.from("affectations").select("id,enseignant_id,matiere_id,classe_id,annee_scolaire_id,etablissement_id").eq("etablissement_id",site)
+  supabaseClient.from("affectations").select("id,enseignant_id,matiere_id,classe_id,annee_scolaire_id,etablissement_id").eq("etablissement_id",site),
+  supabaseClient.from("versements_eleves").select("id,reference_recu,eleve_id,etablissement_id,montant_recu,credit_utilise,surplus_credite,credit_disponible_apres,mode_paiement,reference_externe,observation,created_at,annule,annule_le,motif_annulation,caissier_nom,versements_affectations(source,encaissements(id,echeance_eleve_id,montant,annule,motif_annulation))").eq("etablissement_id",site).order("created_at",{ascending:false})
  ]);
- const groupedReceiptsRes=await supabaseClient.from("versements_eleves").select("id,reference_recu,eleve_id,etablissement_id,montant_recu,credit_utilise,surplus_credite,credit_disponible_apres,mode_paiement,reference_externe,observation,created_at,annule,annule_le,motif_annulation,caissier_nom,versements_affectations(source,encaissements(id,echeance_eleve_id,montant,annule,motif_annulation))").eq("etablissement_id",site).order("created_at",{ascending:false});
- if(groupedReceiptsRes.error && !/does not exist|schema cache/i.test(groupedReceiptsRes.error.message)) console.warn("Historique des reçus groupés indisponible:",groupedReceiptsRes.error.message);
+ const classSubjectsRes=queries[23],yearsRes=queries[24],teacherAssignmentsRes=queries[25],groupedReceiptsRes=queries[26];
  const labels=["Élèves","Classes","Enseignants","Paiements","Notes","Présences","Parents","Matières","Groupes pédagogiques","Grilles tarifaires","Échéanciers élèves","Encaissements","Dérogations de paiement","Personnel","Contrats","Vacations","Paies","Avances et prêts","Absences du personnel","Candidatures","Documents administratifs","Emplois du temps","Liens parents-élèves"];
  const critical=[0,1];
  const failed=queries.map((r,i)=>r.error?{i,label:labels[i],message:r.error.message}:null).filter(Boolean);

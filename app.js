@@ -333,8 +333,68 @@ function printEmNotes(){if(!val('emNotesSubject'))return alert('Choisissez une m
 function exportEmNotesWorkbook(){if(!val('emNotesSubject'))return alert('Choisissez une matière.');if(!window.XLSX)return alert('Le module Excel n’est pas chargé.');const subject=liveSubjects.find(m=>String(m.id)===String(val('emNotesSubject'))),rows=emNotesData();const data=[['Matricule','Nom','Prénoms','Moy. interro','Devoir 1','Devoir 2','Moyenne','Coef','Appréciation','Rang'],...rows.map(x=>[x.st.educmasterId||x.st.matricule||'',x.st.lastName||x.st.name,x.st.firstName||'',x.i??'',x.d1??'',x.d2??'',x.avg===null?'':Number(x.avg.toFixed(2)),x.coef,x.app,x.rank])];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),String(subject.nom).slice(0,31));XLSX.writeFile(wb,`LA_REFERENCE_CONTROLE_NOTES_AVANT_EDUCMASTER_${String(subject.nom).replace(/[^a-z0-9]/gi,'_')}.xlsx`);}
 function classEditionPage(){
  const opts=classSelectOptions();
- return pageShell('Édition par classe','Préparer et imprimer les documents scolaires d’une classe sur papier A4','Imprimer les documents sélectionnés','printClassEdition()',`<div class="card"><div class="form-grid"><label>Classe à éditer<select id="editionClass">${opts}</select></label><label>Période des notes et bulletins<select id="editionPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label></div><h3 style="margin-top:18px">Documents à imprimer</h3><div class="form-grid"><label><input type="checkbox" class="edition-doc" value="roster" checked> Liste nominative de la classe</label><label><input type="checkbox" class="edition-doc" value="grades" checked> Fiches de notes par élève</label><label><input type="checkbox" class="edition-doc" value="bulletins" checked> Bulletins scolaires</label><label><input type="checkbox" class="edition-doc" value="cards" checked> Cartes scolaires</label><label><input type="checkbox" class="edition-doc" value="timetable" checked> Emploi du temps de la classe</label><label><input type="checkbox" class="edition-doc" value="debts" checked> Grille de scolarité et liste des impayés</label></div><p class="muted" style="margin-top:12px">Les documents sont préparés à partir des données réellement enregistrées. Les notes, photos ou horaires absents ne seront pas inventés. Chaque document commence sur une nouvelle page A4 lorsque nécessaire.</p><button class="btn primary" onclick="printClassEdition()">Imprimer les documents sélectionnés</button></div>`);
+ return pageShell('Édition par classe','Préparer et imprimer les documents scolaires d’une classe sur papier A4','Imprimer les documents sélectionnés','printClassEdition()',`<div class="card" style="margin-bottom:16px">
+ <h3>Documents individuels de l’apprenant</h3>
+ <p class="muted">Choisissez d’abord la classe, puis l’élève. Son identité et son numéro EDUCMASTER seront récupérés automatiquement depuis son dossier.</p>
+ <div class="form-grid">
+  <label>Classe de l’élève<select id="adminDocClass" onchange="refreshAdminDocStudents()"><option value="">Choisir une classe</option>${opts}</select></label>
+  <label>Apprenant<select id="adminDocStudent" onchange="refreshAdminDocIdentity()"><option value="">Choisir d’abord une classe</option></select></label>
+  <label>Document<select id="adminDocType"><option value="convocation">Convocation des parents</option><option value="certificate">Certificat de scolarité</option><option value="absence">Fiche de justification d’absence</option></select></label>
+ </div>
+ <div id="adminDocIdentity" class="notice" style="margin-top:12px">Sélectionnez une classe et un apprenant pour afficher son identité.</div>
+ <div class="form-grid" style="margin-top:12px">
+  <label>Date / période / date de délivrance<input id="adminDocDate" placeholder="À compléter à la main"></label>
+  <label>Heure (convocation)<input id="adminDocTime" placeholder="À compléter à la main"></label>
+  <label>Objet / motif / observations<textarea id="adminDocReason" rows="2" placeholder="À compléter à la main"></textarea></label>
+  <label>Lieu (convocation)<input id="adminDocPlace" placeholder="Au sein de l’établissement"></label>
+ </div>
+ <div class="button-row" style="margin-top:14px">
+  <button class="btn primary" type="button" onclick="downloadAdminStudentDocument('word')">Générer en Word modifiable</button>
+  <button class="btn light" type="button" onclick="downloadAdminStudentDocument('pdf')">Imprimer / enregistrer en PDF</button>
+ </div>
+ <p class="muted">Les champs laissés vides restent à compléter manuellement dans Word ou sur le document imprimé.</p>
+ </div>
+ <div class="card"><div class="form-grid"><label>Classe à éditer<select id="editionClass">${opts}</select></label><label>Période des notes et bulletins<select id="editionPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option><option>1er semestre</option><option>2e semestre</option></select></label></div><h3 style="margin-top:18px">Documents à imprimer</h3><div class="form-grid"><label><input type="checkbox" class="edition-doc" value="roster" checked> Liste nominative de la classe</label><label><input type="checkbox" class="edition-doc" value="grades" checked> Fiches de notes par élève</label><label><input type="checkbox" class="edition-doc" value="bulletins" checked> Bulletins scolaires</label><label><input type="checkbox" class="edition-doc" value="cards" checked> Cartes scolaires</label><label><input type="checkbox" class="edition-doc" value="timetable" checked> Emploi du temps de la classe</label><label><input type="checkbox" class="edition-doc" value="debts" checked> Grille de scolarité et liste des impayés</label></div><p class="muted" style="margin-top:12px">Les documents sont préparés à partir des données réellement enregistrées. Les notes, photos ou horaires absents ne seront pas inventés. Chaque document commence sur une nouvelle page A4 lorsque nécessaire.</p><button class="btn primary" onclick="printClassEdition()">Imprimer les documents sélectionnés</button></div>`);
 }
+function refreshAdminDocStudents(){
+ const classId=String(val('adminDocClass')||''),select=document.getElementById('adminDocStudent');
+ if(!select)return;
+ const list=db.students.filter(st=>String(st.classId||'')===classId&&st.status!=='ancien'&&st.status!=='exclu').sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fr'));
+ select.innerHTML='<option value="">Choisir un apprenant</option>'+list.map(st=>`<option value="${Number(st.id)}">${esc(st.name||'Élève')} — ${esc(st.educmasterId||'Sans numéro EDUCMASTER')}</option>`).join('');
+ const box=document.getElementById('adminDocIdentity');if(box)box.textContent=list.length?'Choisissez l’apprenant concerné.':'Aucun apprenant actif dans cette classe.';
+}
+function refreshAdminDocIdentity(){
+ const st=db.students.find(x=>String(x.id)===String(val('adminDocStudent'))),box=document.getElementById('adminDocIdentity');
+ if(!box)return;
+ if(!st){box.textContent='Sélectionnez une classe et un apprenant pour afficher son identité.';return;}
+ box.innerHTML='<strong>'+esc(st.name||'')+'</strong> · Classe : '+esc(st.class||db.classes.find(c=>String(c.id)===String(st.classId))?.name||'')+' · N° EDUCMASTER : '+esc(st.educmasterId||'Non renseigné');
+}
+function adminStudentDocumentHtml(st,kind){
+ const cls=db.classes.find(c=>String(c.id)===String(st.classId));
+ const school=currentSite()?.nom||'GROUPE SCOLAIRE LA RÉFÉRENCE';
+ const year=currentSchoolYear();
+ const name=esc(st.name||''),className=esc(st.class||cls?.name||''),educ=esc(st.educmasterId||'Non renseigné');
+ const date=esc(val('adminDocDate')||'…… / …… / …………'),time=esc(val('adminDocTime')||'……………………'),reason=esc(val('adminDocReason')||'…………………………………………………………………………'),place=esc(val('adminDocPlace')||'Au sein de l’établissement');
+ const common=`<header><h2>${esc(school)}</h2><p>Année scolaire : ${esc(year)}</p><hr></header><p><b>Nom et prénoms :</b> ${name}</p><p><b>Classe :</b> ${className}</p><p><b>Numéro EDUCMASTER :</b> ${educ}</p>`;
+ if(kind==='convocation')return `<h1>CONVOCATION DES PARENTS D’ÉLÈVES</h1>${common}<p>Madame, Monsieur,</p><p>La Direction vous prie de bien vouloir prendre part à une rencontre avec l’administration au sujet de la scolarité et du suivi de votre enfant.</p><p><b>Date de la rencontre :</b> ${date}</p><p><b>Heure :</b> ${time}</p><p><b>Lieu :</b> ${place}</p><p><b>Objet de la convocation :</b> ${reason}</p><p>Votre présence est vivement souhaitée. En cas d’empêchement, veuillez contacter l’administration.</p><p class="right">La Direction<br><br>Signature et cachet</p><hr><h3>PARTIE À RETOURNER À L’ÉTABLISSEMENT</h3><p>Je soussigné(e) ................................................................, parent/tuteur de l’élève ${name}, en classe de ${className}, reconnais avoir reçu la présente convocation.</p><p>Date : …… / …… / …………　 Signature du parent : ........................................</p>`;
+ if(kind==='certificate')return `<h1>CERTIFICAT DE SCOLARITÉ</h1>${common}<p>Je soussigné(e), représentant(e) de la Direction de ${esc(school)}, certifie que l’élève désigné(e) ci-dessus est régulièrement inscrit(e) dans notre établissement au titre de l’année scolaire ${esc(year)}.</p><p>Autres renseignements : ........................................................................................................</p><p>Le présent certificat est délivré à l’intéressé(e) pour servir et valoir ce que de droit.</p><p>Fait à Cotonou, le ${date}</p><p class="right">Le Directeur<br><br>Signature et cachet</p>`;
+ return `<h1>FICHE DE JUSTIFICATION D’ABSENCE ET DE RÉGULARISATION DES ÉVALUATIONS</h1>${common}<h3>INFORMATIONS RELATIVES À L’ABSENCE</h3><p>Période d’absence : ${date}</p><p>Motif de l’absence (cocher) : □ Maladie / santé　 □ Raison familiale　 □ Autorisation préalable　 □ Autre : ................................</p><p>Précisions : ${reason}</p><h3>ÉVALUATIONS À RÉGULARISER</h3><p>Matières et évaluations manquées : ........................................................................................................</p><p>..............................................................................................................................................................</p><p>..............................................................................................................................................................</p><p>L’administration, après examen du motif présenté, reconnaît le caractère justifié de l’absence et prie les enseignants de prendre les dispositions pédagogiques appropriées pour permettre la régularisation des évaluations manquées.</p><p>Fait à Cotonou, le ${date}</p><p class="right">LA DIRECTION<br><br>Signature et cachet</p><p class="center muted">Document administratif à présenter à l’enseignant(e) concerné(e).</p>`;
+}
+function downloadAdminStudentDocument(format){
+ const st=db.students.find(x=>String(x.id)===String(val('adminDocStudent')));
+ if(!val('adminDocClass'))return alert('Choisissez d’abord la classe.');
+ if(!st)return alert('Choisissez l’apprenant concerné.');
+ if(String(st.classId)!==String(val('adminDocClass')))return alert('L’apprenant ne correspond pas à la classe sélectionnée.');
+ const kind=val('adminDocType'),labels={convocation:'Convocation des parents',certificate:'Certificat de scolarité',absence:'Fiche de justification d’absence'};
+ const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${labels[kind]}</title><style>@page{size:A4;margin:18mm}body{font:12pt Arial,sans-serif;color:#172033;line-height:1.55}header{text-align:center}header h2{color:#155a9c;margin-bottom:4px}h1{text-align:center;font-size:17pt;margin:28px 0}h3{color:#155a9c;margin-top:22px}.right{text-align:right;margin-top:35px}.center{text-align:center}hr{border:0;border-top:1px solid #2776b9;margin:16px 0}</style></head><body>${adminStudentDocumentHtml(st,kind)}</body></html>`;
+ const base='LA_REFERENCE_'+kind+'_'+String(st.name||'eleve').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/gi,'_');
+ if(format==='word'){
+  const blob=new Blob(['\\ufeff',html],{type:'application/msword;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=base+'.doc';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);return;
+ }
+ const w=window.open('','_blank');if(!w)return alert('Autorisez les fenêtres contextuelles pour imprimer ou enregistrer en PDF.');
+ w.document.open();w.document.write(html.replace('</body>','<script>window.onload=()=>setTimeout(()=>window.print(),300)<\\/script></body>'));w.document.close();
+}
+
 function printClassEdition(){
  const id=Number(val('editionClass')),period=val('editionPeriod'),cls=db.classes.find(c=>Number(c.id)===id);
  if(!cls)return alert('Choisissez une classe.');

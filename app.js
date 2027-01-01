@@ -200,13 +200,14 @@ function parentPortalPage(){
    return `<details class="card" style="margin:10px 0"><summary><b>${esc(b.periode)}</b> — Moyenne : ${b.moyenne_generale===null?"—":esc(b.moyenne_generale)+"/20"} — ${esc(b.appreciation||"")}</summary><p>Rang : ${b.rang?esc(b.rang):"Non renseigné"}</p>${detail}</details>`;
   }).join("");
   const fees=(e.echeances||[]).map(x=>`<tr><td>${esc(x.tranche)} · ${esc(x.libelle||"")}</td><td>${x.date?new Date(x.date+"T00:00:00").toLocaleDateString("fr-FR"):"À l'inscription"}</td><td>${Number(x.net||0).toLocaleString("fr-FR")} F</td><td>${Number(x.paye||0).toLocaleString("fr-FR")} F</td><td><b>${Number(x.reste||0).toLocaleString("fr-FR")} F</b></td></tr>`).join("");
-  const outstanding=(e.echeances||[]).filter(x=>Number(x.reste||0)>0).sort((a,b)=>Number(a.numero_tranche||a.tranche||0)-Number(b.numero_tranche||b.tranche||0));
+  const today=new Date();today.setHours(0,0,0,0);
+  const outstanding=(e.echeances||[]).filter(x=>Number(x.reste||0)>0&&(!x.date||new Date(x.date+'T00:00:00')<=today)).sort((a,b)=>Number(a.numero_tranche||a.tranche||0)-Number(b.numero_tranche||b.tranche||0));
   let paymentNotice='';
   if(!outstanding.length){
-   paymentNotice='<div class="notice" style="border-left:5px solid #16803c"><b>Merci beaucoup !</b> La scolarité de votre enfant est à jour. Nous vous remercions pour votre ponctualité et votre confiance.</div>';
+   paymentNotice='<div class="notice" style="border-left:5px solid #16803c"><b>Merci beaucoup !</b> Les échéances arrivées à terme sont réglées. Nous vous remercions pour votre ponctualité et votre confiance.</div>';
   }else{
-   const first=outstanding[0],n=Number(first.numero_tranche||String(first.tranche||'').match(/\\d+/)?.[0]||0),next=outstanding.find(x=>Number(x.numero_tranche||String(x.tranche||'').match(/\\d+/)?.[0]||0)===n+1);
-   const due=first.date?new Date(first.date+'T00:00:00'):null,cut11=due?new Date(due.getFullYear(),due.getMonth()+1,11):null,today=new Date();today.setHours(0,0,0,0);
+   const first=outstanding[0],n=Number(first.numero_tranche||String(first.tranche||'').match(/\\d+/)?.[0]||0),next=(e.echeances||[]).find(x=>Number(x.numero_tranche||String(x.tranche||'').match(/\\d+/)?.[0]||0)===n+1);
+   const due=first.date?new Date(first.date+'T00:00:00'):null,cut11=due?new Date(due.getFullYear(),due.getMonth()+1,11):null;
    const after11=!!(cut11&&today>=cut11),amount=Number(first.reste||0)+(after11?Number(next?.reste||0):0);
    const rule='À partir du 11, si la tranche échue n’est pas réglée, le parent doit obligatoirement payer le reste de la tranche due ainsi que la tranche suivante avant que l’enfant puisse avoir accès aux cours.';
    paymentNotice=`<div class="notice" style="border-left:5px solid #b45309"><b>AVIS DE PAIEMENT — ${esc(first.libelle||'Tranche '+n)}</b><br>Reste à payer : <b>${Number(first.reste||0).toLocaleString('fr-FR')} FCFA</b>${after11&&next?'<br>Tranche suivante à régler : <b>'+Number(next.reste||0).toLocaleString('fr-FR')+' FCFA</b>':''}<br><b>Total à régler maintenant : ${amount.toLocaleString('fr-FR')} FCFA</b><p>${rule}</p></div>`;
@@ -1426,16 +1427,18 @@ function printClassPaymentNotices(){
  const rows=liveStudentSchedules.filter(x=>Number(x.numero_tranche)===trancheNo&&Number(x.reste_a_payer)>0).map(x=>({schedule:x,student:db.students.find(st=>Number(st.id)===Number(x.eleve_id))})).filter(x=>x.student&&Number(x.student.classId)===classId).sort((a,b)=>String(a.student.name).localeCompare(String(b.student.name),'fr'));
  if(!rows.length)return alert('Aucun avis à imprimer : tous les élèves de cette classe sont à jour pour cette tranche.');
  const money=n=>Number(n||0).toLocaleString('fr-FR');
- const cards=rows.map(({schedule:x,student:st})=>{
+ const cardItems=rows.map(({schedule:x,student:st})=>{
   const n=Number(x.numero_tranche),next=liveStudentSchedules.find(y=>Number(y.eleve_id)===Number(st.id)&&Number(y.numero_tranche)===n+1);
   const due=x.date_echeance?new Date(x.date_echeance+'T00:00:00'):null;
   const cut11=due?new Date(due.getFullYear(),due.getMonth()+1,11):null;
   const dateLabel=due?due.toLocaleDateString('fr-FR'):'selon échéancier';
   const total=Number(x.reste_a_payer||0);
   return `<article class="notice"><h3>GROUPE SCOLAIRE LA RÉFÉRENCE</h3><b>AVIS DE PAIEMENT</b><p>À l’attention du parent de : <b>${esc(st.name)}</b></p><p>Classe : ${esc(st.class||cls.name)}<br>Échéance : ${dateLabel}<br>${esc(x.libelle||'Tranche '+n)}</p><p class="amount">Reste à payer : ${money(total)} FCFA</p><p>Merci de régler ce montant avant la date de renvoi fixée par l’établissement.</p><p class="rule">À partir du 11, si cette tranche n’est pas réglée, le parent devra obligatoirement payer le reste de la tranche due ainsi que la tranche suivante (${money(next?.reste_a_payer||0)} FCFA) avant que l’enfant ne puisse avoir accès aux cours.</p><p class="foot">Direction — ${esc(site?.nom||'LA RÉFÉRENCE')}</p></article>`;
- }).join('');
+ });
+ const pages=[];for(let i=0;i<cardItems.length;i+=8)pages.push('<section class="grid">'+cardItems.slice(i,i+8).join('')+'</section>');
+ const cards=pages.join('<div class="page-break"></div>');
  const w=window.open('','_blank');if(!w)return alert('Autorisez les fenêtres contextuelles pour imprimer les avis.');
- w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Avis de paiement — ${esc(cls?.name||'Classe')}</title><style>@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}body{margin:0;font:9px Arial;color:#172338}.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);gap:4mm;height:283mm}.notice{border:1px solid #174b78;padding:3mm;break-inside:avoid;overflow:hidden}.notice h3{text-align:center;color:#174b78;font-size:11px;margin:0 0 2mm}.notice>b{display:block;text-align:center;background:#e9b85c;padding:1.5mm;margin-bottom:2mm}.notice p{margin:1.5mm 0;line-height:1.2}.amount{font-size:13px;font-weight:bold;text-align:center;border:1px solid #174b78;padding:2mm}.rule{font-weight:bold;color:#8a2c13}.foot{text-align:right;border-top:1px solid #ccd5e1;padding-top:1mm;margin-top:2mm}@media print{.grid{height:283mm}}</style></head><body><div class="grid">${cards}</div><script>window.onload=()=>setTimeout(()=>window.print(),250)<\\/script></body></html>`);
+ w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Avis de paiement — ${esc(cls?.name||'Classe')}</title><style>@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}body{margin:0;font:9px Arial;color:#172338}.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);gap:4mm;height:283mm}.page-break{page-break-after:always;break-after:page}.notice{border:1px solid #174b78;padding:3mm;break-inside:avoid;overflow:hidden}.notice h3{text-align:center;color:#174b78;font-size:11px;margin:0 0 2mm}.notice>b{display:block;text-align:center;background:#e9b85c;padding:1.5mm;margin-bottom:2mm}.notice p{margin:1.5mm 0;line-height:1.2}.amount{font-size:13px;font-weight:bold;text-align:center;border:1px solid #174b78;padding:2mm}.rule{font-weight:bold;color:#8a2c13}.foot{text-align:right;border-top:1px solid #ccd5e1;padding-top:1mm;margin-top:2mm}@media print{.grid{height:283mm}.page-break{page-break-after:always;break-after:page}}</style></head><body><div class="grid">${cards}</div><script>window.onload=()=>setTimeout(()=>window.print(),250)<\\/script></body></html>`);
  w.document.close();
 }
 function openLedgerPayment(scheduleId){

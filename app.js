@@ -1471,9 +1471,13 @@ async function previewEducMasterIdentities(){
    for(let r=headerRow+1;r<data.length;r++){
     const line=data[r]||[],mat=emMat(line[map.mat]);if(!mat)continue;rowsSeen++;
     const ids=byMat.get(mat)||[];let st=null;
-    if(ids.length===1)st=ids[0];else if(ids.length>1){ambiguous++;continue;}
-    else{
-     const n=map.nom>=0?String(line[map.nom]??"").trim():"",p=map.pre>=0?String(line[map.pre]??"").trim():"";
+    const n=map.nom>=0?String(line[map.nom]??"").trim():"",p=map.pre>=0?String(line[map.pre]??"").trim():"";
+    if(ids.length>1){ambiguous++;continue;}
+    if(ids.length===1){
+     const byNumber=ids[0],sameName=(!n||emIdentity(byNumber.lastName||"")===emIdentity(n))&&(!p||emIdentity(byNumber.firstName||"")===emIdentity(p));
+     if(sameName)st=byNumber;
+    }
+    if(!st){
      let candidates=byName.get(emIdentity(n)+"|"+emIdentity(p))||[];
      if(!candidates.length)candidates=partialNameMatches(n,p);
      if(candidates.length===1)st=candidates[0];

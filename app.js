@@ -73,19 +73,13 @@ function toggleSide(){document.querySelector(".sidebar").classList.toggle("open"
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 function roleAllowedPages(){
  const role=currentProfile?.role||"";
- const rules={
-  administrateur_general:["dashboard","hr","groups","edition","students","teachers","classes","grades","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","payments","finance-movements","support-fees","attendance","schedule","parents","reports","educmaster","edition-list","edition-grades","edition-debtors","edition-em-list","edition-em-notes","settings","access","recycle-bin"],
-  
-  directeur:["dashboard","hr","groups","edition","students","teachers","classes","grades","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","payments","finance-movements","support-fees","attendance","schedule","parents","reports","educmaster","edition-list","edition-grades","edition-debtors","edition-em-list","edition-em-notes"],
-  direction:["dashboard","hr","groups","edition","students","teachers","classes","grades","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","payments","finance-movements","support-fees","attendance","schedule","parents","reports","educmaster","edition-list","edition-grades","edition-debtors","edition-em-list","edition-em-notes"],
-  censeur:["dashboard","groups","edition","students","teachers","classes","grades","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","attendance","schedule","reports"],
-  enseignant:["dashboard","students","grades","schedule","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","attendance","reports"],professeur:["dashboard","students","grades","schedule","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","attendance","reports"],
-  comptable:["dashboard","students","payments","finance-movements","support-fees","reports"],caissier:["dashboard","students"],
-  surveillant:["dashboard","students","attendance","schedule"],
-  secretariat:["dashboard","students","classes","parents","cards","attendance","schedule","payments","finance-movements","support-fees","reports"],secretaire:["dashboard","students","classes","parents","cards","attendance","schedule","payments","finance-movements","support-fees","reports"],secretariat_caisse:["dashboard","students","classes","parents","cards","attendance","schedule","reports"],
-  parent:["dashboard","parents"]
- };
- return new Set(rules[role]||["dashboard"]);
+ const allOperational=["dashboard","hr","groups","edition","students","teachers","classes","grades","bulletins","cards","ped-assign-teachers","ped-assign-subjects","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","payments","finance-movements","support-fees","attendance","schedule","parents","reports","educmaster","edition-list","edition-grades","edition-debtors","edition-em-list","edition-em-notes"];
+ const staffRoles=["secretariat","secretaire","secretariat_caisse","comptable","caissier","surveillant","censeur","direction","directeur"];
+ if(role==="administrateur_general")return new Set([...allOperational,"settings","access","recycle-bin"]);
+ if(staffRoles.includes(role))return new Set(allOperational);
+ if(role==="enseignant"||role==="professeur")return new Set(["dashboard","students","grades","schedule","ped-interrogations","ped-student-averages","ped-subject-averages","ped-term-averages","ped-statistics","ped-annual","attendance","reports"]);
+ if(role==="parent")return new Set(["dashboard","parents"]);
+ return new Set(["dashboard"]);
 }
 function applyRoleNavigation(){
  const allowed=roleAllowedPages();

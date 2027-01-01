@@ -1662,7 +1662,7 @@ async function previewEducMasterImport(){
   if(emTemplateMatricules.length)await emAssignIdentifiedNumbers();
  }catch(e){emTemplateWorkbook=null;emTemplateRows=[];emTemplateMatricules=[];emSheetSourceMeta=[];emSheetMappings={};document.getElementById("emPreview").innerHTML='<div class="notice">Lecture impossible : '+esc(e.message||e)+'</div>';}
 }
-async async function emAssignIdentifiedNumbers(){
+async function emAssignIdentifiedNumbers(){
  if(!liveMode||!supabaseClient||!activeSiteId)return alert("Connectez-vous à l’établissement avant la synchronisation.");
  const updates=emTemplateMatricules.slice();
  if(!updates.length)return alert("Aucun nouveau numéro fiable à attribuer. Vérifiez les élèves identifiés et les numéros déjà présents.");

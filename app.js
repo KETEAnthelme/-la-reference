@@ -1469,7 +1469,7 @@ function printClassPaymentNotices(){
  const w=frame.contentWindow;w.document.open();
  w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Avis de paiement — ${esc(cls.name)}</title><style>
  @page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}html,body{margin:0;padding:0;font:8px Arial;color:#172338}.grid{width:285mm;height:198mm;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:3mm;page-break-after:always;break-after:page}.grid:last-child{page-break-after:auto;break-after:auto}.notice{border:1px solid #174b78;padding:2.2mm;overflow:hidden;min-width:0}.notice header{text-align:center;font-weight:bold;font-size:9px;color:#174b78}.caption{display:block;text-align:center;background:#e9b85c;padding:1.3mm;margin:1mm 0}.notice p{margin:1.1mm 0;line-height:1.15}.small{font-size:7px}.amount{font-size:10px;font-weight:bold;text-align:center;border:1px solid #174b78;padding:1.5mm}.total{font-size:11px;font-weight:bold;text-align:center;background:#fff2c7;padding:1.5mm}.rule{font-size:7px;font-weight:bold;color:#8a2c13}.notice footer{text-align:right;border-top:1px solid #ccd5e1;padding-top:1mm;margin-top:1mm;font-size:7px}@media print{.grid{page-break-after:always;break-after:page}.grid:last-child{page-break-after:auto;break-after:auto}}
- </style></head><body>${pages.join('')}<script>window.addEventListener('load',()=>setTimeout(()=>{window.focus();window.print();},500))<\\/script></body></html>`);
+ </style></head><body>${pages.join('')}</body></html>`);
  w.document.close();
  setTimeout(()=>{try{w.focus();w.print();}catch(e){notifyError('Impression des avis',e);}finally{setTimeout(()=>frame.remove(),2000);}},800);
 }

@@ -376,7 +376,7 @@ async function saveQuarterlyReport(){
  const feedback=document.getElementById('annualReportFeedback');if(feedback)feedback.textContent='Bilan du '+period+' enregistré. Il sera repris dans le rapport de fin d’année.';
  alert('Bilan du '+period+' enregistré avec succès.');
 }
-async function loadQuarterlyReportForm(){
+async async function loadQuarterlyReportForm(){
  if(!liveMode||!supabaseClient||!activeSiteId)return;
  const yearId=selectedSchoolYearId||liveYears.find(y=>y.active)?.id||liveYears[0]?.id,term=Number(val('annualTerm')||1);
  if(!yearId)return;
@@ -386,7 +386,7 @@ async function loadQuarterlyReportForm(){
  for(const [id,key] of [['annualComments','commentaires'],['annualDifficulties','difficultes'],['annualActions','actions_correctives'],['annualPerspectives','perspectives']]){const el=document.getElementById(id);if(el)el.value=row[key]||'';}
  const feedback=document.getElementById('annualReportFeedback');if(feedback)feedback.textContent=data?'Bilan enregistré le '+new Date(data.updated_at).toLocaleString('fr-FR')+'.':'Aucun bilan enregistré pour ce trimestre.';
 }
-async async function downloadInstitutionalDocument(kind,format){
+async function downloadInstitutionalDocument(kind,format){
  const labels={prospectus:'Prospectus_2026-2027',reglement:'Reglement_interieur_LA_REFERENCE',annual:'Rapport_fin_annee_scolaire'};
  let body=institutionalDocument(kind);
  if(kind==='annual'&&liveMode&&supabaseClient&&activeSiteId){

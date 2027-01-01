@@ -376,7 +376,7 @@ async function saveQuarterlyReport(){
  const feedback=document.getElementById('annualReportFeedback');if(feedback)feedback.textContent='Bilan du '+period+' enregistré. Il sera repris dans le rapport de fin d’année.';
  alert('Bilan du '+period+' enregistré avec succès.');
 }
-async async function loadQuarterlyReportForm(){
+async function loadQuarterlyReportForm(){
  if(!liveMode||!supabaseClient||!activeSiteId)return;
  const yearId=selectedSchoolYearId||liveYears.find(y=>y.active)?.id||liveYears[0]?.id,term=Number(val('annualTerm')||1);
  if(!yearId)return;

@@ -358,7 +358,7 @@ function printClassEdition(){
 function classSelectOptions(){return db.classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');}
 function bulletinsPage(){
  const years=liveYears.map(y=>`<option value="${y.id}" ${y.active?'selected':''}>${esc(y.libelle)}</option>`).join('');
- return pageShell('Bulletins scolaires','Bulletin officiel A4 — modèle bleu et jaune','Imprimer les bulletins','printClassBulletins()',`<div class="card"><div class="form-grid"><label>Année scolaire<select id="bulletinYear">${years}</select></label><label>Classe<select id="bulletinClass" onchange="refreshBulletinStudents()">${classSelectOptions()}</select></label><label>Période<select id="bulletinPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option></select></label><label>Apprenant (facultatif)<select id="bulletinStudent"><option value="">Toute la classe</option></select></label></div><div class="toolbar" style="margin-top:14px"><button class="btn primary" onclick="printClassBulletins()">Imprimer le bulletin choisi / toute la classe</button><button class="btn light" onclick="printSubjectWorkStats()">Imprimer statistiques du travail par matière</button><button class="btn light" onclick="printBulletinWithdrawalSheets()">Imprimer fiches de retrait</button></div><p class="muted">Choisissez un apprenant pour imprimer son bulletin seul, ou « Toute la classe » pour imprimer tous les bulletins. Un bulletin par page A4 avec QR code sécurisé.</p></div>`);
+ return pageShell('Bulletins scolaires','Bulletin officiel A4 — impression individuelle ou par classe','Imprimer tous les bulletins','printClassBulletins(\'class\')',`<div class="card"><div class="form-grid"><label>Année scolaire<select id="bulletinYear">${years}</select></label><label>Classe<select id="bulletinClass" onchange="refreshBulletinStudents()">${classSelectOptions()}</select></label><label>Période<select id="bulletinPeriod"><option>1er trimestre</option><option>2e trimestre</option><option>3e trimestre</option></select></label><label>Apprenant<select id="bulletinStudent"><option value="">Choisir un apprenant</option></select></label></div><div class="toolbar" style="margin-top:14px"><button class="btn primary" onclick="printClassBulletins('student')">Imprimer le bulletin de l’apprenant choisi</button><button class="btn primary" onclick="printClassBulletins('class')">Imprimer tous les bulletins de la classe</button><button class="btn light" onclick="printSubjectWorkStats()">Imprimer statistiques du travail par matière</button><button class="btn light" onclick="printBulletinWithdrawalSheets()">Imprimer fiches de retrait</button></div><p class="muted">Pour un seul bulletin, choisissez d’abord la classe puis l’apprenant. Pour toute la classe, utilisez le deuxième bouton. Chaque bulletin est imprimé sur une page A4.</p></div>`);
 }
 function refreshBulletinStudents(){
  const select=document.getElementById('bulletinStudent');if(!select)return;
@@ -416,7 +416,7 @@ function printBulletinWithdrawalSheets(){
  const body=`<h2>${esc(year?.libelle||'')} — ${esc(period.toUpperCase())}</h2><h2>FICHE DE RETRAIT DE BULLETIN</h2><div class="meta"><b>Classe :</b> ${esc(cls.name)} <span><b>Effectif :</b> ${analysis.effectif}</span></div><table class="withdraw"><thead><tr><th>N°</th><th>Matricule</th><th>Nom et prénom</th><th>Total / Moy. × Coef.</th><th>Total des Coef.</th><th>Moyenne</th><th>Rang</th><th>Date</th><th>Signature</th></tr></thead><tbody>${rows}</tbody></table><p class="count">Nombre de lignes : ${analysis.students.length}</p><div class="foot"><span>Secrétariat : __________________</span><span>Direction : __________________</span></div>`;
  bulletinPrintWindow('Fiche de retrait des bulletins',body,true);
 }
-async function printClassBulletins(){
+async function printClassBulletins(mode='class'){
  if(!liveMode||!supabaseClient)return alert('Connectez-vous à la plateforme pour imprimer les bulletins.');
  const classId=Number(val('bulletinClass')),bulletinPeriodValue=String(val('bulletinPeriod')||'').trim(),yearId=Number(val('bulletinYear'));
  if(!bulletinPeriodValue)return alert('Choisissez une période avant l’impression des bulletins.');
@@ -424,13 +424,14 @@ async function printClassBulletins(){
  if(!year)return alert('Choisissez une année scolaire.'); if(!cls)return alert('Choisissez une classe.');
  const allStudents=db.students.filter(s=>Number(s.classId)===classId);
  const selectedStudentId=Number(val('bulletinStudent')||0);
- const students=selectedStudentId?allStudents.filter(s=>Number(s.id)===selectedStudentId):allStudents;
- if(!students.length)return alert('Aucun élève dans cette classe.');
+ if(mode==='student'&&!selectedStudentId)return alert('Choisissez un apprenant dans la classe avant de lancer son bulletin.');
+ const students=mode==='student'?allStudents.filter(s=>Number(s.id)===selectedStudentId):allStudents;
+ if(!students.length)return alert(mode==='student'?'L’apprenant choisi ne figure pas dans cette classe.':'Aucun élève dans cette classe.');
  const site=currentSite(); if(!site)return alert('Établissement actif introuvable.');
  const orientation=window.prompt('Orientation du bulletin : saisissez P pour Portrait ou L pour Paysage.','P');if(orientation===null)return;const landscape=/^l/i.test(String(orientation).trim());
  const girls=students.filter(s=>/^(f|féminin|female)/i.test(String(s.sex||'').trim())).length;
  const boys=students.filter(s=>/^(m|masculin|male|garçon)/i.test(String(s.sex||'').trim())).length;
- const btn=document.querySelector('button[onclick="printClassBulletins()"]'); if(btn){btn.disabled=true;btn.textContent='Préparation des bulletins…';}
+ const btns=[...document.querySelectorAll('button[onclick*="printClassBulletins"]')];btns.forEach(btn=>{btn.disabled=true;});
  try{
   const prepared=students.map(st=>{
    const ns=db.grades.filter(g=>Number(g.studentId)===Number(st.id)&&g.period===bulletinPeriodValue&&Number(g.yearId)===yearId);

@@ -441,6 +441,14 @@ async function exportAnnualWorkbook(){
   const students=db.students.filter(st=>!["ancien","exclu","abandonne"].includes(String(st.status||"").toLowerCase()));
   const className=st=>String(st.class||db.classes.find(c=>Number(c.id)===Number(st.classId))?.name||"");
   const data=students.map(st=>{const t=["1er trimestre","2e trimestre","3e trimestre"].map(p=>studentPeriodAverage(st.id,p));const complete=t.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)));return {st,t,annual:complete?(2*Number(t[2])+((Number(t[0])+Number(t[1]))/2))/3:null};}).filter(x=>x.annual!==null);
+  // Vérifier les capacités avant toute modification du classeur : aucun élève ne doit être perdu silencieusement.
+  for(const [key,headerRow,firstRow,lastRow] of sections){
+   const capacity=lastRow-firstRow+1;
+   for(const passed of [true,false]){
+    const count=data.filter(x=>annualClassKey(className(x.st))===key&&(x.annual>=10)===passed).length;
+    if(count>capacity)throw new Error("La rubrique "+(passed?"PASSAGES":"REDOUBLEMENT")+" de la classe "+key+" contient "+count+" élèves, mais le canevas ne prévoit que "+capacity+" lignes. Aucun fichier n’a été modifié. Il faut agrandir le tableau du canevas.");
+   }
+  }
   const fillList=(sheetName,passed)=>{
    const sh=wb.getWorksheet(sheetName);if(!sh)return;
    for(const [key,headerRow,firstRow,lastRow,statsRow] of sections){
